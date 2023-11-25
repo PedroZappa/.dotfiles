@@ -54428,6 +54428,7 @@ infobar	.themes/Dracula/gtk-3.20/gtk-dark.css	/^infobar {$/;"	s
 infobar	.themes/Dracula/gtk-3.20/gtk.css	/^infobar {$/;"	s
 infobar	.themes/Dracula/gtk-4.0/gtk-dark.css	/^infobar {$/;"	s
 infobar	.themes/Dracula/gtk-4.0/gtk.css	/^infobar {$/;"	s
+init	nvim/lua/zedro/plugins/gutentags.lua	/^	init = function()$/;"	f
 init	nvim/lua/zedro/plugins/which-key.lua	/^	init = function()$/;"	f
 inkscape	.icons/Dracula/Places/16/edit-copy.svg	/^   inkscape:version="0.92.4 (unknown)">$/;"	n	uri:http://www.inkscape.org/namespaces/inkscape
 inkscape	.icons/Dracula/Places/16/folder-documents-symbolic.svg	/^   inkscape:version="0.92.4 (unknown)">$/;"	n	uri:http://www.inkscape.org/namespaces/inkscape
