@@ -72,6 +72,7 @@ declare -A FILES=(
     ["$HOME/.dotfiles/spotify-player/"]="$HOME/.config/spotify-player"
     #["$HOME/.dotfiles/.mcphost.json"]="$HOME/.mcphost.json"
     ["$HOME/.dotfiles/opencode/opencode.json"]="$HOME/.config/opencode/opencode.json"
+    ["$HOME/.dotfiles/opencode/AGENTS.md"]="$HOME/.config/opencode/AGENTS.md"
     ["$HOME/.dotfiles/opencode/commands"]="$HOME/.config/opencode/commands"
 )
 
