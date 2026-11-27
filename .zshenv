@@ -71,6 +71,11 @@ case "$(uname -s)" in
         ;;
 esac
 
+# Project/vault paths are exported here so every zsh session (and any process
+# it launches) can read them. Scripts that run outside zsh source the same files.
+source "$DOTFILES/scripts/env/obsidian.sh"
+source "$DOTFILES/scripts/env/ztimer.sh"
+
 
 ##############
 ### Tools ###
