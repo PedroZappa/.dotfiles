@@ -239,13 +239,20 @@ create_rc_session() {
         tmux send-keys -t RC:2 'obsidian' C-m
     fi
     
-    # Create Spotify window
-    tmux new-window -t RC:3 -n 'Monitor'
+    # Create Btop window
+    tmux new-window -t RC:3 -n 'Btop'
     tmux send-keys -t RC:3 'btop' C-m
     
-    # Create update window 
-    tmux new-window -t RC:4 -n 'update'
-    tmux send-keys -t RC:4 'update_env' C-m
+    # Create ztimer window when the project is available on this machine
+    if [[ -n ${ZTIMER_PROJECT_PATH:-} && -d "$ZTIMER_PROJECT_PATH" ]]; then
+        tmux new-window -t RC:5 -n 'ztimer' -c "$ZTIMER_PROJECT_PATH"
+        tmux send-keys -t RC:5 "cd '$ZTIMER_PROJECT_PATH'" C-m
+        if command -v eza &> /dev/null; then
+            tmux send-keys -t RC:5 'eza -al' C-m
+        else
+            tmux send-keys -t RC:5 'll' C-m
+        fi
+    fi
 }
 
 create_dev_session() {
@@ -313,19 +320,11 @@ main() {
     echo "Detected OS: ${MAG}${OS}${D}"
     echo "Detected architecture: ${MAG}${ARCH}${D}"
     
-    # Set OBSIDIAN
-    if [[ $ARCH == "x86_64" ]]; then
-        OBSIDIAN_VAULT_PATH="$HOME/Documents/Zedros-Vault"
-        OBSIDIAN_LYRICS_VAULT_PATH="$HOME/Documents/lyrics.vault"
-    elif [[ $OS == "Mac" ]]; then
-        OBSIDIAN_VAULT_PATH="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Zedros-Vault"
-        OBSIDIAN_LYRICS_VAULT_PATH="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/lyrics.vault"
-    else
-        echo "ZMUX: Unknown architecture ($ARCH)... you shall not PATH! 😅"
-    fi
-    
-    export OBSIDIAN_VAULT_PATH
-    export OBSIDIAN_LYRICS_VAULT_PATH
+    # Project/vault paths come from ~/.zshenv. The shared env files also
+    # handle zmux being launched from a non-zsh parent process.
+    for env_file in obsidian.sh ztimer.sh; do
+        source "${DOTFILES:-$HOME/.dotfiles}/scripts/env/$env_file"
+    done
     
     # Set working directory
     if [[ -z ${DEV_DIR:-} ]]; then
