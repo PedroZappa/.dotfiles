@@ -74,6 +74,7 @@ declare -A FILES=(
     ["$HOME/.dotfiles/opencode/opencode.json"]="$HOME/.config/opencode/opencode.json"
     ["$HOME/.dotfiles/opencode/AGENTS.md"]="$HOME/.config/opencode/AGENTS.md"
     ["$HOME/.dotfiles/opencode/commands"]="$HOME/.config/opencode/commands"
+    ["$HOME/.dotfiles/opencode/agents"]="$HOME/.config/opencode/agents"
 )
 
 # Add VSCode

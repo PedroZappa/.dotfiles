@@ -12,6 +12,28 @@ return {
   },
   build = ":TSUpdate",
   config = function()
+    -- Register custom parsers before install/update
+    vim.api.nvim_create_autocmd("User", {
+      pattern = "TSUpdate",
+      callback = function()
+        require("nvim-treesitter.parsers").strudel = {
+          install_info = {
+            path = vim.fn.expand("~/C0D3/AUDIO/tree-sitter-strdl"),
+            queries = "queries",
+          },
+          tier = 3,
+        }
+      end,
+    })
+
+    vim.filetype.add({
+      extension = {
+        strdl = "strudel",
+        strudel = "strudel",
+      },
+    })
+    vim.treesitter.language.register("strudel", { "strudel", "strdl" })
+
     -- Legacy `ensure_installed` equivalents (the old `configs.setup` API is gone)
     require("nvim-treesitter").install({
       "nix",
@@ -27,6 +49,7 @@ return {
       "markdown",
       "make",
       "http",
+      "strudel",
     })
 
     -- https://github.com/nvim-treesitter/nvim-treesitter-context

@@ -120,10 +120,38 @@ return {
       vim.keymap.set('i', '<C-Space>', '<cmd>lua vim.lsp.buf.completion()<CR>')
     end
 
+    local has_blink, blink = pcall(require, "blink.cmp")
+    local capabilities = vim.lsp.protocol.make_client_capabilities()
+    if has_blink and blink.get_lsp_capabilities then
+      capabilities = blink.get_lsp_capabilities(capabilities)
+    end
+
     lsp_zero.extend_lspconfig({
       sign_text = true,
       lsp_attach = lsp_attach,
-      -- capabilities = require('cmp_nvim_lsp').default_capabilities(),
+      capabilities = capabilities,
+    })
+
+    -- Strudel LSP (not managed by Mason)
+    local strudel_cmd = vim.fn.exepath("strudel-lsp-server")
+    if strudel_cmd == "" then
+      strudel_cmd = "strudel-lsp-server"
+    end
+    local lspconfig = require("lspconfig")
+    local configs = require("lspconfig.configs")
+    if not configs.strudel_lsp then
+      configs.strudel_lsp = {
+        default_config = {
+          cmd = { strudel_cmd, "--stdio" },
+          filetypes = { "strudel", "strdl" },
+          root_dir = lspconfig.util.root_pattern(".git", "package.json"),
+          single_file_support = true,
+          settings = {},
+        },
+      }
+    end
+    lspconfig.strudel_lsp.setup({
+      capabilities = capabilities,
     })
   end,
   keys = {
