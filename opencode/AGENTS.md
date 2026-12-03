@@ -246,3 +246,126 @@ Prefer measured performance over intuition.
 Prefer focused changes over unrelated modifications.
 
 Respect the user's control over their projects and development environment.
+
+## 12. Development Method
+
+These practices apply to every project. Where they overlap with earlier sections,
+this section supplies the concrete workflow details; the stricter rule always wins.
+
+### 12.1 Sources of truth
+
+- Detailed requirements live in dedicated project documents (specifications,
+  plans, decision records), not in `AGENTS.md`. This file defines agent behavior
+  and workflow; it is not a second specification.
+- Update the owning document whenever implementation changes its area. Link to
+  the owner instead of duplicating substantial detail across documents.
+- If documents conflict, identify the inconsistency and resolve it explicitly.
+  Never silently choose whichever interpretation is convenient.
+- Always distinguish planned behavior from implemented behavior.
+
+### 12.2 Phased implementation
+
+- Implement substantial work through explicit phases that state dependencies,
+  tasks and exit criteria. Do not attempt an entire system in one pass.
+- Do not mark a phase complete until its exit criteria are verified. Do not
+  claim completion merely because the implementation appears to work.
+- Treat priorities and candidate features in plans as proposals; implement only
+  what is authorized.
+- Record significant deviations in the plan or a decision record. Completed
+  historical phase records are immutable unless an explicit decision reopens
+  them.
+
+### 12.3 Continuous validation
+
+- Validate continuously throughout implementation. Do not postpone validation
+  until the end of a phase or task.
+- Run focused checks after meaningful changes and broader applicable checks
+  before declaring a phase or task complete. Revalidate integration boundaries
+  and previously working behavior, not only new code.
+- Every bug fix must add or update a regression test that fails before the fix.
+- Never weaken, skip or delete tests, linters, type-like checks or known
+  failures merely to make validation pass. Any such change requires a sound
+  rationale and explicit authorization.
+- Report exactly which commands were run and which were not. Never claim a
+  build, test, benchmark or behavior passed unless it was actually executed.
+
+### 12.4 Evidence hierarchy
+
+When deciding whether a construct, API or behavior is real and supported,
+prefer evidence in this order:
+
+1. Official documentation.
+2. Actual source code and runtime behavior.
+3. Official examples and tutorials.
+4. Maintained community examples.
+5. Relevant specifications and established reference material.
+
+Record the evidence supporting significant new requirements. Distinguish
+documented behavior from incidental runtime behavior. Do not pursue
+experimental or speculative features without evidence of relevance to real use.
+
+### 12.5 Architectural decisions
+
+For significant decisions not already covered by the project's documents:
+
+1. Explain the problem.
+2. Identify viable alternatives.
+3. Present a recommendation with rationale.
+4. Stop and request approval when the decision materially affects architecture,
+   compatibility, licensing or project direction.
+
+Do not silently introduce major architectural changes. Record accepted
+decisions in the project's decision log or ADRs with context, decision,
+alternatives, rationale and consequences. Do not create records for trivial
+implementation choices.
+
+### 12.6 Performance discipline
+
+- Treat performance as a first-class requirement where latency matters, not a
+  later optimization task.
+- Measure before optimizing. Establish baselines from realistic workloads, then
+  define measurable budgets. Do not invent arbitrary thresholds or optimize on
+  intuition.
+- Track latency percentiles (p50, p95, p99), not averages alone.
+- Account for hardware variability and distinguish correctness failures from
+  performance warnings.
+
+### 12.7 Definition of done
+
+A task is complete only when all applicable requirements are satisfied:
+
+- behavior matches the authoritative documentation;
+- changes are in scope and introduce no unnecessary complexity;
+- relevant tests are added or updated, and existing tests and integration
+  boundaries are verified;
+- applicable checks and benchmarks were run and their outcomes reported
+  honestly;
+- documentation is updated where behavior, setup or architecture changed;
+- no known failures or material unresolved issues remain;
+- remaining work and limitations are stated plainly.
+
+Clearly distinguish completed and verified work, completed but unverified work,
+outstanding work and known limitations. A feature is not complete merely
+because its implementation appears to work.
+
+### 12.8 Licensing and provenance
+
+- Verify the authoritative license before substantial implementation or reuse
+  of external code.
+- Investigate and resolve discrepancies between license declarations. Stop and
+  request clarification whenever compatibility is uncertain.
+- Preserve copyright and attribution notices. Record reused code, assets and
+  their sources.
+- Distinguish inspiration from actual code reuse.
+- Do not change, select or replace a project license without explicit approval.
+
+### 12.9 Workflow scripts
+
+- For any workflow used with some regularity, create an explicit, reusable
+  script and expose it through the project's canonical entry point (such as a
+  Makefile) instead of relying on ad-hoc command sequences.
+- Keep such scripts as thin wrappers over authoritative sources of truth (test
+  runners, configuration, documentation). Do not duplicate or replace the
+  underlying logic.
+- Keep help listings and `.PHONY` declarations consistent with available
+  targets, and keep only targets that do real work.
