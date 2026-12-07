@@ -1,9 +1,5 @@
 -- https://github.com/obsidian-nvim/obsidian.nvim
 
-local function debug_log(msg, level)
-  vim.notify("🪨 [Obsidian Debug] " .. msg, vim.log.levels.INFO)
-end
-
 -- Load from environment variable with fallback and validation
 local function get_vault_path(path)
   local env_path = os.getenv(path)
@@ -19,9 +15,6 @@ end
 
 local vault_path = get_vault_path("OBSIDIAN_VAULT_PATH")
 local lyrics_vault_path = get_vault_path("OBSIDIAN_LYRICS_VAULT_PATH")
-
-debug_log("Vault path: " .. vault_path, vim.log.levels.INFO)
-debug_log("Lyrics Vault path: " .. lyrics_vault_path, vim.log.levels.INFO)
 
 return {
   -- "obsidian-nvim/obsidian.nvim",
