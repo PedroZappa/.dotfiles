@@ -7,16 +7,32 @@
 local checkout = vim.fs.joinpath(vim.env.HOME, 'C0D3/STRUDEL/tree-sitter-strdl')
 local runtime_dir = vim.fs.joinpath(vim.fn.stdpath('data'), 'strudel-dev')
 
+-- `make` in the checkout emits .so on Linux and .dylib on macOS. Try the
+-- platform's name first, then the other as a fallback.
+local library_names = vim.uv.os_uname().sysname == 'Darwin'
+  and { 'libtree-sitter-strudel.dylib', 'libtree-sitter-strudel.so' }
+  or { 'libtree-sitter-strudel.so', 'libtree-sitter-strudel.dylib' }
+
 local function notify(message, level)
   vim.schedule(function()
     vim.notify(message, level, { title = 'strdl.nvim' })
   end)
 end
 
+local function local_library()
+  for _, name in ipairs(library_names) do
+    local path = vim.fs.joinpath(checkout, name)
+    if vim.fn.filereadable(path) == 1 then
+      return path
+    end
+  end
+end
+
 local function use_local_parser()
-  local library = vim.fs.joinpath(checkout, 'libtree-sitter-strudel.so')
-  if vim.fn.filereadable(library) == 0 then
-    notify(('Local Strudel parser missing: %s (run make there)'):format(library), vim.log.levels.WARN)
+  local library = local_library()
+  if not library then
+    local names = table.concat(library_names, ' / ')
+    notify(('Local Strudel parser missing in %s (%s), run make there'):format(checkout, names), vim.log.levels.WARN)
     return
   end
 
