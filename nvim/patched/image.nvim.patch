@@ -1,0 +1,254 @@
+diff --git a/lua/image/backends/kitty/helpers.lua b/lua/image/backends/kitty/helpers.lua
+index 7a49b4a..ee1a569 100644
+--- a/lua/image/backends/kitty/helpers.lua
++++ b/lua/image/backends/kitty/helpers.lua
+@@ -164,6 +164,9 @@ local write_placeholder = function(image_id, x, y, width, height)
+   local foreground = "\x1b[38;5;" .. image_id .. "m"
+   local restore = "\x1b[39m"
+ 
++  -- Save the cursor before drawing placeholder cells; the caller restores it
++  -- after the image is displayed.
++  write("\x1b[s")
+   write(foreground)
+   for i = 0, height - 1 do
+     move_cursor(x, y + i + 1)
+diff --git a/lua/image/backends/kitty/init.lua b/lua/image/backends/kitty/init.lua
+index 563b8d4..278f405 100644
+--- a/lua/image/backends/kitty/init.lua
++++ b/lua/image/backends/kitty/init.lua
+@@ -83,6 +83,9 @@ backend.render = function(image, x, y, width, height)
+       backend.state.images[image.id]:clear(true)
+     end
+ 
++    -- Keep the display command, placeholder cells and cursor restore in one
++    -- synchronized update so the image does not tear during redraws.
++    helpers.update_sync_start()
+     helpers.write_graphics({
+       action = codes.control.action.display,
+       quiet = 2,
+@@ -98,6 +101,7 @@ backend.render = function(image, x, y, width, height)
+     image.is_rendered = true
+     backend.state.images[image.id] = image
+     helpers.restore_cursor()
++    helpers.update_sync_end()
+     return
+   end
+ 
+@@ -207,4 +211,11 @@ backend.clear = function(image_id, shallow)
+   end
+ end
+ 
++-- strdl.nvim patch: let a caller force the next render to retransmit image
++-- data without deleting the kitty image first. Replacing in place avoids the
++-- delete/display gap that makes animated inline frames flicker.
++backend.invalidate = function(id)
++  transmitted_images[id] = nil
++end
++
+ return backend
+diff --git a/lua/image/image.lua b/lua/image/image.lua
+index 31136d8..5ec44fb 100644
+--- a/lua/image/image.lua
++++ b/lua/image/image.lua
+@@ -70,7 +70,18 @@ function Image:render(geometry)
+     self.resized_path = self.path
+     self.cropped_path = self.path
+ 
+-    self:clear()
++    -- strdl.nvim patch: for animated inline frames, invalidate the transmit
++    -- cache so kitty replaces the image data in place. Deleting and redisplaying
++    -- the image on every frame caused continuous flicker, and clearing the extmark
++    -- made the reserved rows disappear.
++    if self.with_virtual_padding and self.inline
++      and type(self.global_state.backend.invalidate) == 'function' then
++      self.global_state.backend.invalidate(self.id)
++    elseif self.with_virtual_padding and self.inline then
++      self:clear(true, true)
++    else
++      self:clear()
++    end
+     local dimensions = self.global_state.processor.get_dimensions(self.path)
+     self.image_width = dimensions.width
+     self.image_height = dimensions.height
+@@ -93,7 +104,13 @@ function Image:render(geometry)
+ 
+   -- clear if already rendered but rendering this should be prevented
+   if self.is_rendered and not was_rendered then
+-    self.global_state.backend.clear(self.id, true)
++    if self.with_virtual_padding and self.inline then
++      -- strdl.nvim patch: keep the reserved inline rows stable through a
++      -- transient render failure so following buffer lines do not jump.
++      self:clear(true, true)
++    else
++      self.global_state.backend.clear(self.id, true)
++    end
+     return
+   end
+ 
+@@ -113,12 +130,9 @@ function Image:render(geometry)
+       local has_up_to_date_extmark = previous_extmark and previous_extmark.height == reserved_lines
+ 
+       if not has_up_to_date_extmark then
+-        if previous_extmark ~= nil then
+-          log.debug(("clearing extmark %s"):format(previous_extmark.id))
+-          vim.api.nvim_buf_del_extmark(self.buffer, self.global_state.extmarks_namespace, previous_extmark.id)
+-          buf_extmark_map[extmark_key] = nil
+-        end
+-
++        -- strdl.nvim patch: set the same extmark id in place instead of deleting
++        -- and recreating it. Deleting releases reserved virtual lines and makes
++        -- all following buffer lines jump upward during animation.
+         local filler = {}
+         local extmark_opts = { id = self.internal_id, strict = false }
+         if self.with_virtual_padding then
+@@ -165,21 +179,26 @@ function Image:render(geometry)
+ end
+ 
+ ---@param shallow? boolean
+-function Image:clear(shallow)
+-  log.debug(("clear %s, shallow: %s"):format(self.id, shallow))
++---@param keep_extmark? boolean
++function Image:clear(shallow, keep_extmark)
++  log.debug(("clear %s, shallow: %s, keep_extmark: %s"):format(self.id, shallow, keep_extmark))
+   self.pending_transform_key = nil
+   self.global_state.backend.clear(self.id, shallow or false)
+ 
+-  self.rendered_geometry = {
+-    x = nil,
+-    y = nil,
+-    width = nil,
+-    height = nil,
+-  }
++  -- strdl.nvim patch: during an animation-frame refresh we want the backend
++  -- cleared but the virtual-padding extmark and geometry preserved.
++  if not keep_extmark then
++    self.rendered_geometry = {
++      x = nil,
++      y = nil,
++      width = nil,
++      height = nil,
++    }
++  end
+ 
+   -- All virtual padding images will have inline == true. And an image only gets one extmark, so
+   -- this will correctly cleanup all extmarks
+-  if self.inline and self.buffer then
++  if not keep_extmark and self.inline and self.buffer then
+     if vim.api.nvim_buf_is_valid(self.buffer) then
+       vim.api.nvim_buf_del_extmark(self.buffer, self.global_state.extmarks_namespace, self.internal_id)
+     end
+diff --git a/tests/backends/kitty_backend_spec.lua b/tests/backends/kitty_backend_spec.lua
+index 7d59f9d..3bab779 100644
+--- a/tests/backends/kitty_backend_spec.lua
++++ b/tests/backends/kitty_backend_spec.lua
+@@ -9,18 +9,28 @@ local with_backend = function(callback)
+     create_autocmd = vim.api.nvim_create_autocmd,
+   }
+   local writes = {}
++  local events = {}
+ 
+   vim.api.nvim_create_autocmd = function()
+     return 1
+   end
+   package.loaded["image/backends/kitty"] = nil
+   package.loaded["image/backends/kitty/helpers"] = {
+-    update_sync_start = function() end,
+-    update_sync_end = function() end,
++    update_sync_start = function()
++      events[#events + 1] = "sync_start"
++    end,
++    update_sync_end = function()
++      events[#events + 1] = "sync_end"
++    end,
+     move_cursor = function() end,
+-    restore_cursor = function() end,
+-    write_placeholder = function() end,
++    restore_cursor = function()
++      events[#events + 1] = "restore_cursor"
++    end,
++    write_placeholder = function()
++      events[#events + 1] = "write_placeholder"
++    end,
+     write_graphics = function(payload, data)
++      events[#events + 1] = "write_graphics:" .. tostring(payload.action)
+       writes[#writes + 1] = { payload = payload, data = data }
+     end,
+     write_graphics_at = function(payload)
+@@ -63,7 +73,7 @@ local with_backend = function(callback)
+       },
+       images = {},
+     })
+-    callback(backend, writes)
++    callback(backend, writes, events)
+   end)
+ 
+   package.loaded["image/backends/kitty"] = originals.backend
+@@ -105,4 +115,41 @@ describe("kitty backend", function()
+       assert.are.same(2, transmit_count)
+     end)
+   end)
++
++  it("wraps unicode placeholder rendering in one synchronized update", function()
++    with_backend(function(backend, _, events)
++      backend.setup({
++        options = { kitty_method = "unicode-placeholders" },
++        images = {},
++      })
++
++      local image = {
++        id = "image-id",
++        internal_id = 10,
++        cropped_path = "image.png",
++        resize_hash = "10-10",
++        crop_hash = nil,
++        is_rendered = false,
++        bounds = { top = 0, right = 100, bottom = 100, left = 0 },
++      }
++
++      backend.render(image, 0, 0, 2, 2)
++
++      local index = {}
++      for i, event in ipairs(events) do
++        if index[event] == nil then index[event] = i end
++      end
++
++      local display_event = "write_graphics:" .. tostring(codes.control.action.display)
++      assert.is_not_nil(index.sync_start)
++      assert.is_not_nil(index[display_event])
++      assert.is_not_nil(index.write_placeholder)
++      assert.is_not_nil(index.restore_cursor)
++      assert.is_not_nil(index.sync_end)
++      assert.is_true(index.sync_start < index[display_event])
++      assert.is_true(index[display_event] < index.write_placeholder)
++      assert.is_true(index.write_placeholder < index.restore_cursor)
++      assert.is_true(index.restore_cursor < index.sync_end)
++    end)
++  end)
+ end)
+diff --git a/tests/backends/kitty_helpers_spec.lua b/tests/backends/kitty_helpers_spec.lua
+index 6673b3f..f80bedb 100644
+--- a/tests/backends/kitty_helpers_spec.lua
++++ b/tests/backends/kitty_helpers_spec.lua
+@@ -84,6 +84,22 @@ describe("kitty helpers", function()
+     end)
+   end)
+ 
++  it("saves the cursor before drawing placeholders so restore returns to the editor", function()
++    with_helpers({}, function(helpers, stdout_writes)
++      helpers.write_placeholder(10, 0, 0, 1, 1)
++      helpers.restore_cursor()
++
++      local saves = 0
++      for _, payload in ipairs(stdout_writes) do
++        if payload == "\x1b[s" then saves = saves + 1 end
++      end
++
++      assert.are.equal("\x1b[s", stdout_writes[1])
++      assert.are.equal(1, saves)
++      assert.are.equal("\x1b[u", stdout_writes[#stdout_writes])
++    end)
++  end)
++
+   it("closes direct-transmit files when reading fails", function()
+     local handle = {
+       closed = false,

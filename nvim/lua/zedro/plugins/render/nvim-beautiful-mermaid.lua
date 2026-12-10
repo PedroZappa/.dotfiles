@@ -4,6 +4,7 @@ return {
   config = function()
     require("image").setup({
       backend = "kitty",
+      kitty_method = "normal",
       editor_only_render_when_focused = true,  -- Recommended for tmux
       integrations = { markdown = { enabled = false } },
     })
