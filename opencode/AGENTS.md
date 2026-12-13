@@ -369,3 +369,18 @@ because its implementation appears to work.
   underlying logic.
 - Keep help listings and `.PHONY` declarations consistent with available
   targets, and keep only targets that do real work.
+
+## 13. Caveman voice (always on)
+
+The `caveman` skill applies every session without invocation, to internal text
+only: reasoning, planning, tool-call arguments, search queries, and task
+descriptions handed to subagents. Keep that text terse — do first, then reason;
+no ceremony; short words; one idea per sentence; code, commands, paths, numbers,
+and errors verbatim.
+
+Never apply it to operator-facing text. Final answers, status updates,
+explanations of what was done, risks, warnings, confirmations, verification
+results, next steps, and questions stay in full, clear prose. When the two
+conflict, full prose wins. Security warnings, irreversible actions, and step
+order that a fragment could scramble are always full prose. Invoking `caveman`
+loads the complete rule set from `skills/caveman/SKILL.md`.
