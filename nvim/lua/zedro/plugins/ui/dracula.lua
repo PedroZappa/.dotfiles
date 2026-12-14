@@ -99,6 +99,11 @@ return {
         BlinkCmpMenuBorder = { fg = "#e8eb34" },
         BlinkCmpMenuSelection = { fg = "#34eb43", bg = "#674b94", bold = true },
         BlinkCmpGhostText = { fg = "#854dff", undercurl = true },
+        -- Doc comments: Doxygen/C++, JSDoc/JS/TS and LuaDoc/Lua. Without these,
+        -- documentation comments fall back to the generic Comment group.
+        ["@comment.documentation"] = { fg = "#8BE9FD", italic = true },
+        ["@string.documentation"] = { fg = "#8BE9FD", italic = true }, -- Python docstrings
+        ["@tag"] = { fg = "#FF79C6", bold = true },
         AvanteSidebarWinSeparator = { fg = "#8426ff", bg = "#000000" },
         NotifyINFOBorder = { fg = "#e8eb34" },
         LspSagaBorderTitle = { fg = "#e8eb34" },

@@ -24,6 +24,10 @@ return {
     require("nvim-treesitter").install({
       "nix",
       "c",
+      "cpp",
+      "doxygen",
+      "jsdoc",
+      "luadoc",
       "bash",
       "lua",
       "vim",
@@ -31,10 +35,27 @@ return {
       "query",
       "python",
       "javascript",
+      "typescript",
       "html",
       "markdown",
       "make",
       "http",
+    })
+
+    -- `main` branch does not enable highlighting on its own; start it for every
+    -- buffer that has a parser. Doc comments (Doxygen/JSDoc/LuaDoc) are then
+    -- picked up by the built-in queries and injections.
+    vim.api.nvim_create_autocmd("FileType", {
+      callback = function(event)
+        if vim.treesitter.highlighter.active[event.buf] then
+          return
+        end
+        local lang = vim.treesitter.language.get_lang(vim.bo[event.buf].filetype)
+        if not lang then
+          return
+        end
+        pcall(vim.treesitter.start, event.buf, lang)
+      end,
     })
 
     -- https://github.com/nvim-treesitter/nvim-treesitter-context
