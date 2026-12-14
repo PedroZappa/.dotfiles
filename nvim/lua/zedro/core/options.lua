@@ -1,5 +1,9 @@
 local opt = vim.opt
 
+-- Treesitter must outrank LSP semantic tokens, otherwise documentation
+-- comments lose their highlight as soon as a language server attaches.
+vim.hl.priorities.semantic_tokens = vim.hl.priorities.treesitter - 10
+
 -- Options--
 -- set font
 opt.guifont = "Fira Code Nerd Font:h11"
