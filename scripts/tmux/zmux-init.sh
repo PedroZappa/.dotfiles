@@ -272,26 +272,25 @@ create_dev_session() {
 create_strudel_session() {
     echo "${GRN}Creating Strudel (Audio Programming) session...${D}"
     
+    STRUDEL_ZEDRO_PATH="$HOME/C0D3/AUDIO/strudel.zedro"
+    STRUDEL_NVIM_PLUGIN="$HOME/C0D3/STRUDEL/strdl-nvim"
+    
     # Create Strudel session
     tmux new-session -d -s STRUDEL
     
     # Main Strudel development window
-    STRUDEL_ZEDRO_PATH="$HOME/C0D3/AUDIO/strudel.zedro"
-    WINDOW_NAME='$(basename "$STRUDEL_LSP_PATH")'
-    tmux rename-window -t STRUDEL:1 '${WINDOW_NAME}'
-    if [[ -d "${STRUDEL_ZEDRO_PATH}" ]]; then
-        tmux send-keys -t STRUDEL:1 'cd ${STRUDEL_ZEDRO_PATH}' C-m
+    tmux rename-window -t STRUDEL:1 "$(basename "$STRUDEL_ZEDRO_PATH")"
+    if [[ -d "$STRUDEL_ZEDRO_PATH" ]]; then
+        tmux send-keys -t STRUDEL:1 "cd '$STRUDEL_ZEDRO_PATH'" C-m
     else
         tmux send-keys -t STRUDEL:1 "cd '$DEV_DIR'" C-m
     fi
     tmux send-keys -t STRUDEL:1 'clear' C-m
     
-    # LSP Development window (since you work on Strudel LSP)
-    STRUDEL_LSP_PATH="$HOME/C0D3/AUDIO/strudel-lsp-server"
-    WINDOW_NAME='$(basename "$STRUDEL_LSP_PATH")'
-    tmux new-window -t STRUDEL:2 -n '${WINDOW_NAME}'
-    if [[ -d "${STRUDEL_LSP_PATH}" ]]; then
-        tmux send-keys -t STRUDEL:2 'cd ${STRUDEL_LSP_PATH}' C-m
+    # Neovim plugin development window
+    tmux new-window -t STRUDEL:2 -n "$(basename "$STRUDEL_NVIM_PLUGIN")"
+    if [[ -d "$STRUDEL_NVIM_PLUGIN" ]]; then
+        tmux send-keys -t STRUDEL:2 "cd '$STRUDEL_NVIM_PLUGIN'" C-m
     else
         tmux send-keys -t STRUDEL:2 "cd '$DEV_DIR'" C-m
     fi
@@ -331,12 +330,13 @@ main() {
         DEV_DIR=$HOME
     fi
     
-    # Handle zoxide/directory resolution
+    # Handle zoxide/directory resolution. zoxide can fail or match nothing,
+    # so fall back to DEV_DIR; otherwise the DEV window gets an empty name.
+    FULL_DEV_DIR="$DEV_DIR"
     if command -v zoxide &> /dev/null; then
-        FULL_DEV_DIR=$(zoxide query "$DEV_DIR")
-    else
-        FULL_DEV_DIR="$DEV_DIR"
+        FULL_DEV_DIR=$(zoxide query "$DEV_DIR" 2>/dev/null || printf '%s' "$DEV_DIR")
     fi
+    [[ -n $FULL_DEV_DIR ]] || FULL_DEV_DIR="$DEV_DIR"
     PROJECT_NAME=$(basename "$FULL_DEV_DIR")
     
     # Interactive or non-interactive selection
