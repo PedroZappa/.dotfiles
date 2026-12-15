@@ -99,10 +99,21 @@ return {
         BlinkCmpMenuBorder = { fg = "#e8eb34" },
         BlinkCmpMenuSelection = { fg = "#34eb43", bg = "#674b94", bold = true },
         BlinkCmpGhostText = { fg = "#854dff", undercurl = true },
-        -- Doc comments: Doxygen/C++, JSDoc/JS/TS and LuaDoc/Lua. Without these,
-        -- documentation comments fall back to the generic Comment group.
+        -- Comment captures use Dracula palette colors so each comment kind is
+        -- distinguishable without leaving the scheme: gray = prose, cyan =
+        -- documentation, green = note, orange = warning, red = error.
+        ["@comment"] = { fg = "#6272A4", italic = true },
         ["@comment.documentation"] = { fg = "#8BE9FD", italic = true },
         ["@string.documentation"] = { fg = "#8BE9FD", italic = true }, -- Python docstrings
+        ["@comment.todo"] = { fg = "#8BE9FD", bold = true },           -- TODO, WIP
+        ["@comment.note"] = { fg = "#50fa7b", italic = true },         -- NOTE, INFO, PERF, TEST
+        ["@comment.warning"] = { fg = "#FFB86C", bold = true },        -- HACK, WARN, FIX
+        ["@comment.error"] = { fg = "#FF5555", bold = true },          -- FIXME, BUG, ERROR
+        -- Doc annotation tags (LuaDoc, JSDoc, Doxygen) via after/queries.
+        ["@comment.tag"] = { fg = "#BD93F9", bold = true },
+        ["@comment.tag.return"] = { fg = "#50fa7b", bold = true },
+        ["@comment.tag.parameter"] = { fg = "#F1FA8C", bold = true },
+        ["@comment.tag.modifier"] = { fg = "#FF79C6", bold = true }, -- @private, @public
         ["@tag"] = { fg = "#FF79C6", bold = true },
         AvanteSidebarWinSeparator = { fg = "#8426ff", bg = "#000000" },
         NotifyINFOBorder = { fg = "#e8eb34" },
