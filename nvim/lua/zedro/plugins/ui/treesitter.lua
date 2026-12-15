@@ -24,6 +24,8 @@ return {
     require("nvim-treesitter").install({
       "nix",
       "c",
+      -- Provides @comment.todo/note/warning/error captures inside comments.
+      "comment",
       "cpp",
       "doxygen",
       "jsdoc",
