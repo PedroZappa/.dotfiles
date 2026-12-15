@@ -370,7 +370,45 @@ because its implementation appears to work.
 - Keep help listings and `.PHONY` declarations consistent with available
   targets, and keep only targets that do real work.
 
-## 13. Caveman voice (always on)
+## 13. Interactive manual-testing wizards
+
+When a feature has a human-visible boundary that deterministic tests cannot
+verify — rendered visuals, audio, a real browser or terminal, interactive UX —
+write an opt-in interactive wizard so a person can walk the cases and report
+verdicts back to the agent. These wizards complement the deterministic gate;
+they never replace it and never claim an operator verdict as agent-authored
+verification.
+
+A wizard must follow this contract:
+
+- Opt-in by design: a person invokes it explicitly. Never add it to the required
+  test gate, `check`, `verify`, or CI.
+- Escalating catalog: cases grouped into tiers from baseline to stress with a
+  monotonic complexity annotation. Do not skip ahead; an early failure makes
+  later results hard to interpret.
+- Pure, exported catalog and helpers: keep the case catalog and its renderers
+  importable so deterministic tests can assert catalog structure without
+  launching the app or requiring a human.
+- Self-contained fixtures: generate a per-case buffer/file with numbered steps,
+  the expected check, and repeatable commands embedded as comments. Print case
+  details both before and after launching the app — alternate-screen terminals
+  can erase the first print.
+- Verdict protocol: `[p]ass`, `[f]ail`, `[s]kip`, `[n]ote`, `[r]elaunch`,
+  `[q]uit`. Failures ask for a short reason; `skip` is for environment limits
+  such as a missing backend, not regressions. Quitting early keeps results
+  already recorded.
+- Machine-readable handoff: append each verdict as one JSON line carrying a
+  version, an ISO timestamp, `case_id`, `status`, and optional `note`/`title`/
+  `tier`. This log is the report the operator hands back to the agent.
+- Standard flags: `--run`, `--list`, `--only`, `--tier`, `--resume`,
+  `--no-launch`, `--results`, and `-h/--help`.
+- Procedure doc: a `docs/*_MANUAL.md` owns tiers, prerequisites, the response
+  protocol, the result contract, and triage. Do not duplicate it in the script.
+- After a human runs the wizard, the agent reads the result log, separates
+  environment skips from real failures, and states plainly which checks were
+  executed by a person and which were not.
+
+## 14. Caveman voice (always on)
 
 The `caveman` skill applies every session without invocation, to internal text
 only: reasoning, planning, tool-call arguments, search queries, and task
