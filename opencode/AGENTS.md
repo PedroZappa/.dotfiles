@@ -370,6 +370,23 @@ because its implementation appears to work.
 - Keep help listings and `.PHONY` declarations consistent with available
   targets, and keep only targets that do real work.
 
+### 12.10 Type enforcement
+
+- Where the project's language supports static typing, prefer typed code:
+  annotate signatures, avoid untyped or `any`-typed shortcuts, and encode
+  invariants in types rather than comments or runtime checks.
+- Use the project's type checker (or static analyzer) and treat its errors as
+  real defects. Run it during verification (section 5) and keep it in the
+  build/CI gate where one exists. Never weaken, skip, or silence type checks
+  merely to make validation pass (see 12.3).
+- Prefer the strictest practical configuration. Do not add blanket ignores or
+  casts to `any`/`Any` without a clear, documented justification.
+- When starting or extending a project, propose type tooling appropriate to
+  its stack if none is configured; adding a new dependency still requires
+  explicit user approval (section 6). Examples: `mypy`/`pyright` for Python,
+  `tsc --strict` for TypeScript, `rustc`/Clippy for Rust, `go vet`/`staticcheck`
+  for Go, `-Xlint` for Java. Prefer whatever the project already uses.
+
 ## 13. Interactive manual-testing wizards
 
 When a feature has a human-visible boundary that deterministic tests cannot
