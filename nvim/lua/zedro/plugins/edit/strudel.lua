@@ -81,5 +81,142 @@ return {
   lazy = false,
   -- Runs before the plugin's `plugin/strdl.lua` registers the parser.
   init = use_local_parser,
-  opts = { config_version = 1 },
+  opts = {
+  config_version = 1,
+  filetype = 'strudel',
+  extensions = { 'strudel', 'strdl' },
+
+  parser = {
+    abi = 15,
+    pin = '2.1.1',
+    language = 'strudel',
+    scope = 'source.strdl',
+    auto_install = false,
+  },
+
+  lsp = {
+    enable = true,
+    cmd = { 'strudel-lsp-server' },
+    pin = '1.5.0',
+    root_markers = { 'package.json', '.git' },
+    settings = {
+      strudelLsp = {
+        diagnostics = { enabled = true, severity = {} },
+        inlayHints = { enabled = false },
+      },
+    },
+    completion = { autotrigger = true },
+    semantic_tokens = true,
+    folding = 'treesitter',
+  },
+
+  debug = { enable = false, level = 'info', include_code = false },
+
+  runtime = {
+    enable = true,
+    provider = 'headless', -- 'headless' | 'custom' | 'noop'
+    default_session = 'default',
+    protocol = 'strdl/1',
+    auto_connect = true,
+    reconnect = true,
+    timeout_ms = 10000,
+    auto_eval = false,
+    helper = false, -- false | { path = string }
+    adapter = false, -- false | user-supplied provider table
+    engine = {
+      mode = 'hidden',
+      url = false,
+      chromium = false,
+      launch_args = {},
+      cdp_port = 0,
+      autoplay_gesture = false, -- false | 'prompt'
+      headless_browser = true,
+    },
+    eval = {
+      fragment_context = 'definitions', -- 'none' | 'definitions' | 'full'
+      autostart = true,
+      should_hush = { buffer = true, fragment = false },
+      auto_eval_mode = 'refresh_only', -- 'refresh_only' | 'autostart'
+      on_save = true,
+      in_flight = 'latest',
+      debounce_ms = 250,
+    },
+    history = { max_entries = 200 },
+    safety = { require_parse_ok = true, max_code_bytes = 65536 },
+    performance = { eval_budget_ms = 16, frame_budget_ms = 4, track_metrics = true },
+    audio = {
+      gain = 1.0,
+      output_latency_ms = 20,
+      max_polyphony = 16,
+      multi_channel_orbits = false,
+      audio_device_name = false,
+      disable_worklets = false,
+    },
+    io = {
+      osc = { enable = false, host = '127.0.0.1', port = 8080 },
+      midi = { enable = false },
+      export = { dir = '.strdl/export', wav = false, png = false, events = false },
+    },
+  },
+
+  visual = {
+    enable = false,
+    inline = { image_backend = 'vim.ui.img' },
+    image = { fps = 12, max_frame_bytes = 1048576 },
+    source_highlight = {
+      enable = true,
+      highlight = 'StrdlVisualSource',
+      max_entries = 256,
+      fps = 30,
+    },
+  },
+
+  snippets = { dirs = {}, builtin = true, trust_external = 'warn' },
+  workspace = {
+    config_file = '.strdl/config.json',
+    sample_root = 'samples',
+    store_state = true,
+  },
+  session = { persist = false },
+
+  reference = {
+    sidebar = {
+      enable = true,
+      width = 54,
+      follow_cursor = true,
+      default_section = 'reference',
+      icons = true,
+      relative_numbers = true,
+    },
+  },
+
+  editor = {
+    enable = false,
+    providers = {
+      lsp = true,
+      treesitter = true,
+      inspector = false,
+      formatter = false,
+      reference = false,
+    },
+    runtime_visual = true,
+    navigation = false,
+    documentation = false,
+    semantic_highlights = false,
+    panels = false,
+  },
+
+  diagnostics = {
+    update_in_insert = false,
+    virtual_text = 'current_line',
+    signs = true,
+  },
+  keymaps = { enable = true, textobjects = false },
+  ui = {
+    statusline = true,
+    eval_marks = true,
+    eval_mark_ttl_ms = 1500,
+    logs = 'quickfix', -- 'quickfix' | 'scratch'
+  },
+},
 }
