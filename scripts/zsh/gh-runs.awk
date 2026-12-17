@@ -1,7 +1,7 @@
-# Colour and align the tab-separated `gh run list` table from ghw.
-# The first jq row is the header; every other row is one workflow run.
-# Widths come from the visible rows. When the terminal is too narrow, the
-# rightmost columns are dropped instead of wrapping lines.
+# Format the TSV stream from gh-runs.sh into a coloured, width-aware table.
+# H rows define headers, R rows are runs, J rows are jobs of the current run.
+# Rightmost run columns are dropped when the terminal is too narrow; job lines
+# are truncated rather than wrapped.
 function paint(text, code) {
   return "\033[" code "m" text "\033[0m"
 }
@@ -14,12 +14,6 @@ function field(text, width, truncate) {
   return sprintf("%-" width "s", text)
 }
 
-function total_width(count,   i, sum) {
-  sum = count - 1
-  for (i = 1; i <= count; i++) sum += width[i]
-  return sum
-}
-
 BEGIN {
   FS = "\t"
   if (cols !~ /^[0-9]+$/) cols = 100
@@ -27,21 +21,29 @@ BEGIN {
   spaces = "                                                                "
 }
 
-NR == 1 {
-  for (i = 1; i <= 9; i++) header[i] = $i
+$1 == "H" {
+  for (i = 1; i <= 9; i++) header[i] = $(i + 1)
   next
 }
 
-{
+$1 == "R" {
   n++
   for (i = 1; i <= 9; i++) {
-    rows[n, i] = $i
-    if (length($i) > width[i]) width[i] = length($i)
+    rows[n, i] = $(i + 1)
+    if (length($(i + 1)) > width[i]) width[i] = length($(i + 1))
   }
+  next
+}
+
+$1 == "J" {
+  jc[n]++
+  jobs[n, jc[n], 1] = $2
+  jobs[n, jc[n], 2] = $3
+  jobs[n, jc[n], 3] = $4
+  next
 }
 
 END {
-  # Compact live header: branch and interval left, clock right.
   maxleft = cols - length(now) - 1
   if (maxleft < 1) left = ""
   else if (length(title) > maxleft) left = substr(title, 1, maxleft)
@@ -56,8 +58,6 @@ END {
     if (minw[i] > width[i]) width[i] = minw[i]
   }
 
-  # Keep the most columns possible. A trailing column may shrink to its
-  # minimum, but no column is rendered at a one-character stub width.
   shown = 1
   for (k = 9; k >= 4; k--) {
     needed = k - 1
@@ -78,7 +78,6 @@ END {
     }
   }
 
-  # If even those cannot fit, cap the widest fields to the available space.
   available = cols - (shown - 1)
   for (pass = 1; pass <= 2; pass++) {
     for (i = shown; i >= 1; i--) {
@@ -112,5 +111,20 @@ END {
       line = line part
     }
     print line
+
+    for (k = 1; k <= jc[r]; k++) {
+      icon = jobs[r, k, 1]
+      label = jobs[r, k, 2]
+      detail = jobs[r, k, 3]
+      code = (icon == "✓") ? "32" : ((icon == "✗") ? "31" : ((icon == "●") ? "36" : ((icon == "○") ? "33" : "2")))
+      room = cols - 5
+      suffix = ""
+      if (detail != "") {
+        suffix = " " paint(detail, "2")
+        room = room - length(detail) - 1
+      }
+      if (room < 1) room = 1
+      print "   " paint(field(icon, 1, 0), code) " " field(label, room, 1) suffix
+    }
   }
 }
