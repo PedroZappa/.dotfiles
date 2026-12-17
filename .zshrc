@@ -152,6 +152,39 @@ alias gcb='git checkout -b'
 alias glgg='git log --oneline --parents --graph --all'
 alias gm='git merge --stat --log'
 
+# Live GitHub Actions list with coloured statuses. Defaults to the current
+# branch and works from any subdirectory of a repo.
+# Usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT] [-h]
+ghactions() {
+  emulate -L zsh
+  local branch='' interval=10 limit=5 opt
+  while getopts 'b:n:l:h' opt; do
+    case "$opt" in
+      b) branch="$OPTARG" ;;
+      n) interval="$OPTARG" ;;
+      l) limit="$OPTARG" ;;
+      h) print -r -- 'usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT]'; return 0 ;;
+      *) print -ru2 -- 'usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT]'; return 2 ;;
+    esac
+  done
+  if [[ -z "$branch" ]]; then
+    branch=$(git branch --show-current 2>/dev/null)
+    if [[ -z "$branch" ]]; then
+      print -ru2 -- 'ghw: no current branch; use -b BRANCH'
+      return 1
+    fi
+  fi
+  if [[ ! "$interval" == <-> || ! "$limit" == <-> ]]; then
+    print -ru2 -- 'ghw: -n and -l require positive integers'
+    return 2
+  fi
+  local jq='def dur($s): if $s < 60 then "\($s)s" elif $s < 3600 then "\($s / 60 | floor)m\($s % 60)s" else "\($s / 3600 | floor)h\($s % 3600 / 60 | floor)m" end; (["", "STATUS", "RUNTIME", "STARTED", "TITLE", "WORKFLOW", "BRANCH", "EVENT", "ID"] | @tsv), (.[] | (if .conclusion == "success" then "✓" elif .conclusion == "failure" then "✗" else "○" end) as $icon | ((.updatedAt | fromdateiso8601) - (.createdAt | fromdateiso8601)) as $elapsed | [$icon, (.status + " " + (.conclusion // "-")), dur($elapsed), (.startedAt | fromdateiso8601 | strftime("%d %b %H:%M")), .displayTitle, .workflowName, .headBranch, .event, (.databaseId | tostring)] | @tsv)'
+  local title="GitHub Actions · ${branch} · refresh ${interval}s"
+  local cmd="gh run list --branch ${(q)branch} --limit $limit --json databaseId,displayTitle,status,conclusion,workflowName,headBranch,event,createdAt,startedAt,updatedAt --jq ${(q)jq} | awk -v title=${(q)title} -v now=\"\$(date '+%a %d %b %Y %H:%M:%S %Z')\" -v cols=\"\$({ stty size </dev/tty 2>/dev/null || stty size 2>/dev/null; } | awk 'NR==1{print \$2}')\" -f /home/zedro/.dotfiles/scripts/zsh/gh-runs.awk"
+  watch --color --no-title -n "$interval" "$cmd"
+}
+alias ghw=ghactions
+
 # Valgrind
 alias macgrind='docker run -it -v $PWD:/tmp -w /tmp valgrind:1.0'
 
