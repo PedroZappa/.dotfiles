@@ -155,16 +155,17 @@ alias gm='git merge --stat --log'
 # Live GitHub Actions list with coloured statuses. Defaults to the current
 # branch and works from any subdirectory of a repo.
 # Usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT] [-h]
+# Refreshes cost GitHub API calls, so keep the interval >= 15s.
 ghactions() {
   emulate -L zsh
-  local branch='' interval=10 limit=5 opt
+  local branch='' interval=30 limit=5 opt
   while getopts 'b:n:l:h' opt; do
     case "$opt" in
       b) branch="$OPTARG" ;;
       n) interval="$OPTARG" ;;
       l) limit="$OPTARG" ;;
-      h) print -r -- 'usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT]'; return 0 ;;
-      *) print -ru2 -- 'usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT]'; return 2 ;;
+      h) print -r -- 'usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT] (interval >= 15s)'; return 0 ;;
+      *) print -ru2 -- 'usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT] (interval >= 15s)'; return 2 ;;
     esac
   done
   if [[ -z "$branch" ]]; then
@@ -177,6 +178,10 @@ ghactions() {
   if [[ ! "$interval" == <-> || ! "$limit" == <-> ]]; then
     print -ru2 -- 'ghw: -n and -l require positive integers'
     return 2
+  fi
+  if (( interval < 15 )); then
+    print -ru2 -- "ghw: ${interval}s is too aggressive for the GitHub API; using 15s"
+    interval=15
   fi
   local title="GitHub Actions · ${branch} · refresh ${interval}s"
   local cmd="/home/zedro/.dotfiles/scripts/zsh/gh-runs.sh ${(q)branch} $limit | awk -v title=${(q)title} -v now=\"\$(date '+%a %d %b %Y %H:%M:%S %Z')\" -v cols=\"\$({ stty size </dev/tty 2>/dev/null || stty size 2>/dev/null; } | awk 'NR==1{print \$2}')\" -f /home/zedro/.dotfiles/scripts/zsh/gh-runs.awk"

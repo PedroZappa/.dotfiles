@@ -1,17 +1,63 @@
 #!/usr/bin/env bash
 # Emit a TSV stream for the ghw watcher: one H header, R run rows and the J
 # job rows belonging to each run. gh-runs.awk turns it into a coloured table.
+#
+# GitHub API safeguard: check the free /rate_limit endpoint before fetching,
+# cache completed runs/jobs so they are not re-requested on every refresh, and
+# fall back to cached data with a warning instead of hammering a 403/429.
 set -euo pipefail
 
 branch=${1:-dev}
 limit=${2:-5}
+min_remaining=${GHW_MIN_REMAINING:-100}
 tmp=$(mktemp)
 tmpdir=$(mktemp -d)
 trap 'rm -f "$tmp"; rm -rf "$tmpdir"' EXIT
 
-gh run list --branch "$branch" --limit "$limit" \
-  --json databaseId,displayTitle,status,conclusion,workflowName,headBranch,event,createdAt,startedAt,updatedAt \
-  > "$tmp"
+cache_root=${XDG_CACHE_HOME:-$HOME/.cache}/ghw
+key=$(printf '%s-%s' "$branch" "$limit" | tr -c '[:alnum:]_.-' '_')
+cache="$cache_root/$key"
+mkdir -p "$cache"
+cooldown_file="$cache/cooldown"
+
+warn() { printf 'W\t%s\n' "$1"; }
+
+# GET /rate_limit does not count against the quota. A failure here means the
+# token is missing/invalid, so stop making API calls and show cached data.
+remaining=$(gh api rate_limit --jq '.resources.core.remaining' 2>/dev/null || printf '0')
+fetch=0
+if (( remaining >= min_remaining )); then
+  fetch=1
+else
+  warn "rate limit: ${remaining} requests left (need ${min_remaining}); using cache"
+fi
+
+# A 403/429 can still happen even when /rate_limit looks healthy (stale token,
+# secondary limit). Back off instead of retrying every refresh.
+now=$(date +%s)
+if [[ -s "$cooldown_file" ]] && (( now < $(< "$cooldown_file") )); then
+  fetch=0
+  warn "cooling down after a GitHub 403; using cache until $(date -u -d "@$(< "$cooldown_file")" '+%H:%M:%S UTC')"
+fi
+
+if (( fetch )); then
+  if gh run list --branch "$branch" --limit "$limit" \
+      --json databaseId,displayTitle,status,conclusion,workflowName,headBranch,event,createdAt,startedAt,updatedAt \
+      > "$tmp" 2> "$tmpdir/list.err"; then
+    cp "$tmp" "$cache/runs.json"
+  else
+    err=$(tr '\n' ' ' < "$tmpdir/list.err")
+    warn "gh run list failed: $err"
+    if [[ "$err" == *'rate limit'* || "$err" == *'403'* ]]; then
+      printf '%s\n' "$(( $(date +%s) + 600 ))" > "$cooldown_file"
+    fi
+    fetch=0
+  fi
+fi
+
+if (( ! fetch )) && [[ -s "$cache/runs.json" ]]; then
+  cp "$cache/runs.json" "$tmp"
+fi
 
 printf 'H\t\tTITLE\tSTATUS\tRUNTIME\tSTARTED\tWORKFLOW\tBRANCH\tEVENT\tID\n'
 
@@ -65,12 +111,39 @@ jobs_jq='
 '
 
 count=$(jq 'length' "$tmp")
-ids=()
 for ((i = 0; i < count; i++)); do
-  ids+=("$(jq -r --argjson i "$i" ".[$i].databaseId" "$tmp")")
-  gh run view "${ids[$i]}" --json jobs --jq "$jobs_jq" > "$tmpdir/jobs.$i" &
+  IFS=$'\t' read -r id status < <(
+    jq -r --argjson i "$i" '.[$i] | [(.databaseId | tostring), .status] | @tsv' "$tmp"
+  )
+  jobs_file="$cache/jobs.$id.json"
+  have_cached=0
+  if [[ -s "$jobs_file" ]]; then have_cached=1; fi
+
+  # Completed runs never change again; reuse their cached jobs.
+  if [[ "$status" == "completed" ]] && (( have_cached )); then
+    cp "$jobs_file" "$tmpdir/jobs.$i"
+    continue
+  fi
+
+  if (( fetch )); then
+    if gh run view "$id" --json jobs --jq "$jobs_jq" > "$tmpdir/jobs.$i" 2> "$tmpdir/jobs.err"; then
+      if [[ "$status" == "completed" ]]; then
+        cp "$tmpdir/jobs.$i" "$jobs_file"
+      fi
+      continue
+    fi
+    if grep -Eq 'rate limit|403' "$tmpdir/jobs.err"; then
+      printf '%s\n' "$(( $(date +%s) + 600 ))" > "$cooldown_file"
+      warn "gh run view hit a GitHub limit; using cache"
+    fi
+  fi
+
+  if (( have_cached )); then
+    cp "$jobs_file" "$tmpdir/jobs.$i"
+  else
+    : > "$tmpdir/jobs.$i"
+  fi
 done
-wait || true
 
 for ((i = 0; i < count; i++)); do
   jq -r --argjson i "$i" ".[$i] | $run_row" "$tmp"
