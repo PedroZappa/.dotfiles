@@ -17,7 +17,7 @@ function field(text, width, truncate) {
 BEGIN {
   FS = "\t"
   if (cols !~ /^[0-9]+$/) cols = 100
-  split("2 18 8 13 12 9 6 5 11", minw, " ")
+  split("2 12 18 8 13 9 6 5 11", minw, " ")
   spaces = "                                                                "
 }
 
@@ -40,6 +40,8 @@ $1 == "J" {
   jobs[n, jc[n], 1] = $2
   jobs[n, jc[n], 2] = $3
   jobs[n, jc[n], 3] = $4
+  jobs[n, jc[n], 4] = $5
+  if (length($3) > width[4]) width[4] = length($3)
   next
 }
 
@@ -79,11 +81,14 @@ END {
   }
 
   available = cols - (shown - 1)
+  minimums = 0
+  for (i = 1; i <= shown; i++) minimums += minw[i]
   for (pass = 1; pass <= 2; pass++) {
     for (i = shown; i >= 1; i--) {
       others = 0
       for (j = 1; j <= shown; j++) if (j != i) others += width[j]
       cap = available - others
+      if (minimums <= available && cap < minw[i]) cap = minw[i]
       if (cap < 1) cap = 1
       if (width[i] > cap) width[i] = cap
     }
@@ -102,10 +107,10 @@ END {
     for (i = 1; i <= shown; i++) {
       if (i > 1) line = line " "
       if (i == 1) part = paint(field(rows[r, i], width[i], 0), code)
-      else if (i == 2) part = paint(field(rows[r, i], width[i], 1), code)
-      else if (i == 5) part = field(rows[r, i], width[i], 1)
+      else if (i == 3) part = paint(field(rows[r, i], width[i], 1), code)
+      else if (i == 2) part = field(rows[r, i], width[i], 1)
       else {
-        colour = (i == 3) ? "32" : ((i == 4) ? "34" : ((i == 6) ? "36" : ((i == 7) ? "35" : ((i == 8) ? "34" : "2"))))
+        colour = (i == 4) ? "32" : ((i == 5) ? "34" : ((i == 6) ? "36" : ((i == 7) ? "35" : ((i == 8) ? "34" : "2"))))
         part = paint(field(rows[r, i], width[i], 1), colour)
       }
       line = line part
@@ -114,17 +119,30 @@ END {
 
     for (k = 1; k <= jc[r]; k++) {
       icon = jobs[r, k, 1]
-      label = jobs[r, k, 2]
-      detail = jobs[r, k, 3]
+      runtime = jobs[r, k, 2]
+      label = jobs[r, k, 3]
+      detail = jobs[r, k, 4]
       code = (icon == "✓") ? "32" : ((icon == "✗") ? "31" : ((icon == "●") ? "36" : ((icon == "○") ? "33" : "2")))
-      room = cols - 5
-      suffix = ""
-      if (detail != "") {
-        suffix = " " paint(detail, "2")
-        room = room - length(detail) - 1
+      if (shown >= 4) {
+        lw = width[2]
+        room = cols - width[1] - width[3] - width[4] - 6
+      } else if (shown >= 2) {
+        lw = width[2]
+        room = cols - width[1] - 25
+      } else {
+        lw = 20
+        room = cols - 26
       }
       if (room < 1) room = 1
-      print "   " paint(field(icon, 1, 0), code) " " field(label, room, 1) suffix
+      if (lw > room) lw = room
+      if (shown >= 4) {
+        line = "   " paint(field(icon, width[1], 0), code) " " field(label, lw, 1) " " paint(field(detail, width[3], 1), "2") " " paint(field(runtime, width[4], 1), "2")
+      } else if (shown >= 2) {
+        line = "   " paint(field(icon, width[1], 0), code) " " field(label, lw, 1) " " paint(field(runtime, 8, 1), "2") " " paint(field(detail, 11, 1), "2")
+      } else {
+        line = "   " paint(field(icon, 1, 0), code) " " field(label, lw, 1) " " paint(field(runtime, 8, 1), "2") " " paint(field(detail, 11, 1), "2")
+      }
+      print line
     }
   }
 }
