@@ -178,9 +178,8 @@ ghactions() {
     print -ru2 -- 'ghw: -n and -l require positive integers'
     return 2
   fi
-  local jq='def dur($s): if $s < 60 then "\($s)s" elif $s < 3600 then "\($s / 60 | floor)m\($s % 60)s" else "\($s / 3600 | floor)h\($s % 3600 / 60 | floor)m" end; (["", "STATUS", "RUNTIME", "STARTED", "TITLE", "WORKFLOW", "BRANCH", "EVENT", "ID"] | @tsv), (.[] | (if .conclusion == "success" then "✓" elif .conclusion == "failure" then "✗" else "○" end) as $icon | ((.updatedAt | fromdateiso8601) - (.createdAt | fromdateiso8601)) as $elapsed | [$icon, (.status + " " + (.conclusion // "-")), dur($elapsed), (.startedAt | fromdateiso8601 | strftime("%d %b %H:%M")), .displayTitle, .workflowName, .headBranch, .event, (.databaseId | tostring)] | @tsv)'
   local title="GitHub Actions · ${branch} · refresh ${interval}s"
-  local cmd="gh run list --branch ${(q)branch} --limit $limit --json databaseId,displayTitle,status,conclusion,workflowName,headBranch,event,createdAt,startedAt,updatedAt --jq ${(q)jq} | awk -v title=${(q)title} -v now=\"\$(date '+%a %d %b %Y %H:%M:%S %Z')\" -v cols=\"\$({ stty size </dev/tty 2>/dev/null || stty size 2>/dev/null; } | awk 'NR==1{print \$2}')\" -f /home/zedro/.dotfiles/scripts/zsh/gh-runs.awk"
+  local cmd="/home/zedro/.dotfiles/scripts/zsh/gh-runs.sh ${(q)branch} $limit | awk -v title=${(q)title} -v now=\"\$(date '+%a %d %b %Y %H:%M:%S %Z')\" -v cols=\"\$({ stty size </dev/tty 2>/dev/null || stty size 2>/dev/null; } | awk 'NR==1{print \$2}')\" -f /home/zedro/.dotfiles/scripts/zsh/gh-runs.awk"
   watch --color --no-title -n "$interval" "$cmd"
 }
 alias ghw=ghactions
