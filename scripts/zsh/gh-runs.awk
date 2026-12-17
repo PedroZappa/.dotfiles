@@ -6,6 +6,11 @@ function paint(text, code) {
   return "\033[" code "m" text "\033[0m"
 }
 
+$1 == "W" {
+  warn[++wc] = substr($0, 3)
+  next
+}
+
 function field(text, width, truncate) {
   if (truncate && length(text) > width) {
     if (width <= 1) text = substr(text, 1, 1)
@@ -54,6 +59,8 @@ END {
   if (gap < 1) gap = 1
   printf "%s%s%s\n",
     paint(left, "1;36"), substr(spaces, 1, gap), paint(now, "2")
+
+  for (w = 1; w <= wc; w++) print paint(warn[w], "1;33")
 
   for (i = 1; i <= 9; i++) {
     if (length(header[i]) > width[i]) width[i] = length(header[i])
