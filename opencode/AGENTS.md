@@ -396,6 +396,14 @@ verdicts back to the agent. These wizards complement the deterministic gate;
 they never replace it and never claim an operator verdict as agent-authored
 verification.
 
+After implementing a feature, always ask the operator whether they want such a
+wizard created to exercise it and report findings. Include this question in the
+final report. This is an explicit exception to the "ask clarification questions
+only when information is missing" guidance in section 8: pose the question for
+every implemented feature, even when the wizard might not apply. Do not assume
+the answer and do not create a wizard without an explicit opt-in — a declined
+wizard leaves the deterministic gate intact.
+
 A wizard must follow this contract:
 
 - Opt-in by design: a person invokes it explicitly. Never add it to the required
