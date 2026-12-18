@@ -153,15 +153,17 @@ alias glgg='git log --oneline --parents --graph --all'
 alias gm='git merge --stat --log'
 
 # Live GitHub Actions list with coloured statuses. Defaults to the current
-# branch and works from any subdirectory of a repo.
+# branch and works from any subdirectory of a repo. Without -b, the branch is
+# re-detected on every refresh, so checking out another branch in the watched
+# worktree switches what the watcher follows.
 # Usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT] [-h]
 # Refreshes cost GitHub API calls, so keep the interval >= 15s.
 ghactions() {
   emulate -L zsh
-  local branch='' interval=30 limit=5 opt
+  local branch='' interval=30 limit=5 opt pinned=0
   while getopts 'b:n:l:h' opt; do
     case "$opt" in
-      b) branch="$OPTARG" ;;
+      b) branch="$OPTARG"; pinned=1 ;;
       n) interval="$OPTARG" ;;
       l) limit="$OPTARG" ;;
       h) print -r -- 'usage: ghw [-b BRANCH] [-n SECONDS] [-l LIMIT] (interval >= 15s)'; return 0 ;;
@@ -183,8 +185,15 @@ ghactions() {
     print -ru2 -- "ghw: ${interval}s is too aggressive for the GitHub API; using 15s"
     interval=15
   fi
-  local title="GitHub Actions · ${branch} · refresh ${interval}s"
-  local cmd="/home/zedro/.dotfiles/scripts/zsh/gh-runs.sh ${(q)branch} $limit | awk -v title=${(q)title} -v now=\"\$(date '+%a %d %b %Y %H:%M:%S %Z')\" -v cols=\"\$({ stty size </dev/tty 2>/dev/null || stty size 2>/dev/null; } | awk 'NR==1{print \$2}')\" -f /home/zedro/.dotfiles/scripts/zsh/gh-runs.awk"
+  # watch runs this via sh -c in its own CWD, so resolve the branch there on
+  # each refresh. Fall back to the startup branch if HEAD becomes detached.
+  local branch_code
+  if (( pinned )); then
+    branch_code=${(q)branch}
+  else
+    branch_code='$(git branch --show-current 2>/dev/null || true)'
+  fi
+  local cmd="branch=${branch_code}; branch=\${branch:-${(q)branch}}; /home/zedro/.dotfiles/scripts/zsh/gh-runs.sh \"\$branch\" $limit | awk -v title=\"GitHub Actions · \$branch · refresh ${interval}s\" -v now=\"\$(date '+%a %d %b %Y %H:%M:%S %Z')\" -v cols=\"\$({ stty size </dev/tty 2>/dev/null || stty size 2>/dev/null; } | awk 'NR==1{print \$2}')\" -f /home/zedro/.dotfiles/scripts/zsh/gh-runs.awk"
   watch --color --no-title -n "$interval" "$cmd"
 }
 alias ghw=ghactions
