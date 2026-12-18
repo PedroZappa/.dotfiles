@@ -288,6 +288,11 @@ this section supplies the concrete workflow details; the stricter rule always wi
   rationale and explicit authorization.
 - Report exactly which commands were run and which were not. Never claim a
   build, test, benchmark or behavior passed unless it was actually executed.
+- Before any `git push`, stage all intended changes (`git add -A`) and run the
+  repository's full local gate (`NO_COLOR=1 make check` or `make verify`,
+  including format/width checks) plus `git diff --cached --check`. Push only
+  when both pass. Never rely on an unstaged gate: checks that use `git ls-files`
+  skip untracked files.
 
 ### 12.4 Evidence hierarchy
 
