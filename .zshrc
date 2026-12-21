@@ -185,16 +185,30 @@ ghactions() {
     print -ru2 -- "ghw: ${interval}s is too aggressive for the GitHub API; using 15s"
     interval=15
   fi
-  # watch runs this via sh -c in its own CWD, so resolve the branch there on
-  # each refresh. Fall back to the startup branch if HEAD becomes detached.
+  # The watcher runs this in a subshell in its own CWD, so resolve the branch
+  # there on each refresh. Fall back to the startup branch if HEAD detaches.
   local branch_code
   if (( pinned )); then
     branch_code=${(q)branch}
   else
     branch_code='$(git branch --show-current 2>/dev/null || true)'
   fi
-  local cmd="branch=${branch_code}; branch=\${branch:-${(q)branch}}; /home/zedro/.dotfiles/scripts/zsh/gh-runs.sh \"\$branch\" $limit | awk -v title=\"GitHub Actions · \$branch · refresh ${interval}s\" -v now=\"\$(date '+%a %d %b %Y %H:%M:%S %Z')\" -v cols=\"\$({ stty size </dev/tty 2>/dev/null || stty size 2>/dev/null; } | awk 'NR==1{print \$2}')\" -f /home/zedro/.dotfiles/scripts/zsh/gh-runs.awk"
-  watch --color --no-title -n "$interval" "$cmd"
+  local dotfiles=$HOME/.dotfiles
+  # On macOS, redirecting tput's stderr makes it report 80x24 instead of the
+  # real terminal/pane size, so call it with stderr untouched.
+  local cmd="branch=${branch_code}; branch=\${branch:-${(q)branch}}; \"$dotfiles/scripts/zsh/gh-runs.sh\" \"\$branch\" $limit | awk -v title=\"GitHub Actions · \$branch · refresh ${interval}s\" -v now=\"\$(date '+%a %d %b %Y %H:%M:%S %Z')\" -v cols=\"\$(tput cols)\" -v maxrows=\"\$(tput lines)\" -f \"$dotfiles/scripts/zsh/gh-runs.awk\""
+  if (( $+commands[watch] )); then
+    watch --color --no-title -n "$interval" "$cmd"
+  else
+    # GNU watch is not available on macOS; emulate its refresh loop. Build the
+    # whole frame before clearing, so slow API calls cannot leave a blank pane.
+    while true; do
+      local frame
+      frame=$(eval "$cmd")
+      [[ -n "$frame" ]] && printf '\033[H\033[2J%s' "$frame"
+      sleep "$interval"
+    done
+  fi
 }
 alias ghw=ghactions
 

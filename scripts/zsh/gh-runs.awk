@@ -1,9 +1,19 @@
 # Format the TSV stream from gh-runs.sh into a coloured, width-aware table.
 # H rows define headers, R rows are runs, J rows are jobs of the current run.
 # Rightmost run columns are dropped when the terminal is too narrow; job lines
-# are truncated rather than wrapped.
+# are truncated rather than wrapped. Output is capped at `maxrows` lines from
+# the top, so the title and header always stay visible in a short pane.
 function paint(text, code) {
   return "\033[" code "m" text "\033[0m"
+}
+
+# Print a newline *before* each line after the first, so a frame that fills
+# the screen never emits a trailing newline that would scroll the top off.
+function emit(line) {
+  if (maxrows > 0 && printed >= maxrows) return
+  if (printed > 0) printf "\n"
+  printf "%s", line
+  printed++
 }
 
 $1 == "W" {
@@ -19,9 +29,17 @@ function field(text, width, truncate) {
   return sprintf("%-" width "s", text)
 }
 
+# Status icons are single-column glyphs but multi-byte in UTF-8. Byte-oriented
+# awk counts their bytes, so %-Ns padding would misalign every later column.
+# Pad by visual cells instead: one cell for the icon, the rest as spaces.
+function icon_field(icon, width) {
+  return icon substr(spaces, 1, width - 1)
+}
+
 BEGIN {
   FS = "\t"
   if (cols !~ /^[0-9]+$/) cols = 100
+  if (maxrows !~ /^[0-9]+$/) maxrows = 0
   split("2 12 18 8 13 9 6 5 11", minw, " ")
   spaces = "                                                                "
 }
@@ -35,7 +53,7 @@ $1 == "R" {
   n++
   for (i = 1; i <= 9; i++) {
     rows[n, i] = $(i + 1)
-    if (length($(i + 1)) > width[i]) width[i] = length($(i + 1))
+    if (i > 1 && length($(i + 1)) > width[i]) width[i] = length($(i + 1))
   }
   next
 }
@@ -57,10 +75,9 @@ END {
   else left = title
   gap = cols - length(left) - length(now) - 1
   if (gap < 1) gap = 1
-  printf "%s%s%s\n",
-    paint(left, "1;36"), substr(spaces, 1, gap), paint(now, "2")
+  emit(sprintf("%s%s%s", paint(left, "1;36"), substr(spaces, 1, gap), paint(now, "2")))
 
-  for (w = 1; w <= wc; w++) print paint(warn[w], "1;33")
+  for (w = 1; w <= wc; w++) emit(paint(warn[w], "1;33"))
 
   for (i = 1; i <= 9; i++) {
     if (length(header[i]) > width[i]) width[i] = length(header[i])
@@ -106,14 +123,14 @@ END {
     if (i > 1) line = line " "
     line = line paint(field(header[i], width[i], 1), "1;4")
   }
-  print line
+  emit(line)
 
   for (r = 1; r <= n; r++) {
     code = (rows[r, 1] == "✓") ? "32" : ((rows[r, 1] == "✗") ? "31" : "33")
     line = ""
     for (i = 1; i <= shown; i++) {
       if (i > 1) line = line " "
-      if (i == 1) part = paint(field(rows[r, i], width[i], 0), code)
+      if (i == 1) part = paint(icon_field(rows[r, i], width[i]), code)
       else if (i == 3) part = paint(field(rows[r, i], width[i], 1), code)
       else if (i == 2) part = field(rows[r, i], width[i], 1)
       else {
@@ -122,7 +139,7 @@ END {
       }
       line = line part
     }
-    print line
+    emit(line)
 
     for (k = 1; k <= jc[r]; k++) {
       icon = jobs[r, k, 1]
@@ -143,13 +160,15 @@ END {
       if (room < 1) room = 1
       if (lw > room) lw = room
       if (shown >= 4) {
-        line = "   " paint(field(icon, width[1], 0), code) " " field(label, lw, 1) " " paint(field(detail, width[3], 1), "2") " " paint(field(runtime, width[4], 1), "2")
+        line = "   " paint(icon_field(icon, width[1]), code) " " field(label, lw, 1) " " paint(field(detail, width[3], 1), "2") " " paint(field(runtime, width[4], 1), "2")
       } else if (shown >= 2) {
-        line = "   " paint(field(icon, width[1], 0), code) " " field(label, lw, 1) " " paint(field(runtime, 8, 1), "2") " " paint(field(detail, 11, 1), "2")
+        line = "   " paint(icon_field(icon, width[1]), code) " " field(label, lw, 1) " " paint(field(runtime, 8, 1), "2") " " paint(field(detail, 11, 1), "2")
       } else {
-        line = "   " paint(field(icon, 1, 0), code) " " field(label, lw, 1) " " paint(field(runtime, 8, 1), "2") " " paint(field(detail, 11, 1), "2")
+        line = "   " paint(icon_field(icon, 1), code) " " field(label, lw, 1) " " paint(field(runtime, 8, 1), "2") " " paint(field(detail, 11, 1), "2")
       }
-      print line
+      emit(line)
     }
   }
+
+  if (printed > 0 && (maxrows == 0 || printed < maxrows)) printf "\n"
 }

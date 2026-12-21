@@ -37,7 +37,7 @@ fi
 now=$(date +%s)
 if [[ -s "$cooldown_file" ]] && (( now < $(< "$cooldown_file") )); then
   fetch=0
-  warn "cooling down after a GitHub 403; using cache until $(date -u -d "@$(< "$cooldown_file")" '+%H:%M:%S UTC')"
+  warn "cooling down after a GitHub 403; using cache until $(jq -rn --argjson t "$(< "$cooldown_file")" '$t | strftime("%H:%M:%S UTC")')"
 fi
 
 if (( fetch )); then
