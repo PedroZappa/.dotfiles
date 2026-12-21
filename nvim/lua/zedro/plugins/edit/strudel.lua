@@ -155,7 +155,7 @@ return {
     io = {
       osc = { enable = false, host = '127.0.0.1', port = 8080 },
       midi = { enable = false },
-      export = { dir = '.strdl/export', wav = false, png = false, events = false },
+      export = { dir = '.strdl/export', wav = true, png = true, events = true },
     },
   },
 
