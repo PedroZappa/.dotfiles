@@ -392,6 +392,22 @@ because its implementation appears to work.
   `tsc --strict` for TypeScript, `rustc`/Clippy for Rust, `go vet`/`staticcheck`
   for Go, `-Xlint` for Java. Prefer whatever the project already uses.
 
+### 12.11 Roadmap maintenance
+
+When a project has a `ROADMAP.md` at its root:
+
+- Treat it as a short, human-readable index of active and blocked work, not a
+  second specification. Every entry is a concise next step with a link to the
+  document that owns the detail. Never duplicate that detail into the roadmap.
+- Keep completed phases out of the active body. When a phase's exit criteria
+  are verified, move its detailed record to `docs/archive/` (or to the owning
+  document named there), then reduce it to one line in a "Completed" index with
+  a completion date and a link to the archive.
+- Archive in the same change that completes the phase, not as later cleanup.
+  Do not let finished phases accumulate in the active sections.
+- Keep archived phase records immutable unless the phase is explicitly
+  reopened, and distinguish active work from work blocked on user approval.
+
 ## 13. Interactive manual-testing wizards
 
 When a feature has a human-visible boundary that deterministic tests cannot
