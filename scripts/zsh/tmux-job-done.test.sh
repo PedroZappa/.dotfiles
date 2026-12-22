@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Regression checks for the tmux finished-job color alert.
+# Runs against an isolated tmux server and a minimal ZDOTDIR so the user's
+# sessions and shell config are untouched.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOCKET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/tmux-job-done.XXXXXX")"
+ZDOT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/zdot-job-done.XXXXXX")"
+
+cleanup() {
+    TMUX_TMPDIR="$SOCKET_DIR" tmux -L jobdone kill-server 2>/dev/null || true
+    rm -rf "$SOCKET_DIR" "$ZDOT_DIR"
+}
+trap cleanup EXIT
+
+cat > "$ZDOT_DIR/.zshrc" <<EOF
+source $SCRIPT_DIR/tmux-job-done.zsh
+EOF
+
+export TMUX_TMPDIR="$SOCKET_DIR"
+export TERM=xterm-256color
+
+tmux -L jobdone new-session -d -s test -n one 'sleep 60'
+tmux -L jobdone new-window -d -t test -n two \
+    "env ZDOTDIR=$ZDOT_DIR TMUX_JOB_DONE_MIN_SECONDS=1 /bin/zsh"
+
+python3 - "$SOCKET_DIR" <<'PY'
+import os, pty, select, signal, subprocess, sys, time
+
+sock = sys.argv[1]
+env = dict(os.environ, TMUX_TMPDIR=sock, TERM='xterm-256color')
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvpe('tmux', ['tmux', '-L', 'jobdone', 'attach', '-t', 'test'], env)
+
+failures = 0
+
+def drain():
+    out = b''
+    while select.select([fd], [], [], 0.1)[0]:
+        try:
+            out += os.read(fd, 65536)
+        except OSError:
+            break
+    return out
+
+def sh(*args):
+    return subprocess.check_output(['tmux', '-L', 'jobdone', *args], env=env, text=True)
+
+def job_done(window):
+    return sh('display-message', '-p', '-t', f'test:{window}', '#{@job_done}').strip()
+
+def check(name, ok, detail=''):
+    global failures
+    if ok:
+        print(f'PASS {name}')
+    else:
+        print(f'FAIL {name}: {detail}', file=sys.stderr)
+        failures += 1
+
+try:
+    time.sleep(1.0)
+    sh('select-window', '-t', 'test:1')
+    drain()
+
+    # Quick command in an inactive window must not mark the tab.
+    sh('send-keys', '-l', '-t', 'test:2', 'echo quick')
+    sh('send-keys', '-t', 'test:2', 'Enter')
+    time.sleep(0.5)
+    check('quick command does not mark tab', job_done(2) == '', f'@job_done={job_done(2)}')
+
+    # Successful long command in an inactive window marks it green with ✓.
+    sh('send-keys', '-l', '-t', 'test:2', 'sleep 2')
+    sh('send-keys', '-t', 'test:2', 'Enter')
+    time.sleep(2.8)
+    before = drain()
+    check('success marks @job_done=green', job_done(2) == 'green', f'@job_done={job_done(2)}')
+    check('success tab renders green', b'\x1b[42m' in before, 'no green bg in status line')
+    check('success tab shows ✓', '✓'.encode() in before, 'no ✓ in status line')
+
+    # Selecting the window clears the marker and restores normal color.
+    os.write(fd, b'\x1b2')  # Alt-2 (omarchy.conf window binding)
+    time.sleep(0.6)
+    after = drain()
+    check('selecting window clears @job_done', job_done(2) == '', f'@job_done={job_done(2)}')
+    check('selected tab restores normal color',
+          '✓'.encode() not in after and '✗'.encode() not in after and b'\x1b[41m' not in after,
+          'alert marker or red bg still in status line')
+
+    # Failed long command in an inactive window marks it red with ✗.
+    sh('select-window', '-t', 'test:1')
+    time.sleep(0.2)
+    sh('send-keys', '-l', '-t', 'test:2', 'sleep 2; false')
+    sh('send-keys', '-t', 'test:2', 'Enter')
+    time.sleep(2.8)
+    failed = drain()
+    check('failure marks @job_done=red', job_done(2) == 'red', f'@job_done={job_done(2)}')
+    check('failure tab renders red', b'\x1b[41m' in failed, 'no red bg in status line')
+    check('failure tab shows ✗', '✗'.encode() in failed, 'no ✗ in status line')
+
+    os.write(fd, b'\x1b2')
+    time.sleep(0.6)
+    drain()
+    check('selecting failed window clears @job_done', job_done(2) == '', f'@job_done={job_done(2)}')
+
+    # Long command in the active window does not mark the tab.
+    sh('send-keys', '-l', '-t', 'test:2', 'sleep 2')
+    sh('send-keys', '-t', 'test:2', 'Enter')
+    time.sleep(2.8)
+    drain()
+    check('finished job in active window does not mark tab',
+          job_done(2) == '', f'@job_done={job_done(2)}')
+finally:
+    os.kill(pid, signal.SIGKILL)
+    os.waitpid(pid, 0)
+
+sys.exit(failures)
+PY
