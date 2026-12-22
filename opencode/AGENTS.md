@@ -460,6 +460,48 @@ A wizard must follow this contract:
   environment skips from real failures, and states plainly which checks were
   executed by a person and which were not.
 
+### 13.1 Catalog-driven wizard organization
+
+When a project has several interactive wizards or opt-in checks, do not give
+each one its own long Make recipe. Use a single catalog-driven menu (the
+`scripts/menu.mjs` + `Makefile` pattern in `strdl.nvim`):
+
+- Put frozen, exported catalogs in one selector script. Each entry owns its
+  stable `id`, `title`, `group`, `description`, command, arguments, and any
+  opt-in environment flag. The catalog is the single source of truth for
+  entry names, descriptions, and launch commands.
+- Give the selector `--list`, `--select <id>`, `--help`, and an interactive
+  numbered picker grouped by category. Require a TTY for the picker so piped
+  input never launches a wizard by accident. Forward extra arguments after
+  `--`, and honour project tool overrides such as `NVIM`.
+- Expose one menu rule per catalog in the Makefile, e.g. `make wizard` and
+  `make real-check`, with `WIZARD=<id>` / `CHECK=<id>` for direct launch and
+  `ARGS` for extra arguments.
+- Keep documented target names as one-line hidden aliases that delegate to
+  the selector, e.g. `target: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)`.
+  Declare them in `.PHONY`, but omit `##` descriptions so `make help` stays
+  compact. State in a comment where descriptions and commands live.
+- Gate catalog integrity with deterministic tests: unique ids, agreement
+  between catalog and aliases, local script existence, pure selection and
+  invocation helpers, and CLI behaviour without launching anything.
+- Never add the menu or any catalog entry to the required test gate,
+  `check`, `verify`, or CI.
+
+### 13.2 Makefile layout
+
+Keep the project Makefile in this shape so targets stay discoverable and thin:
+
+- Header comment naming the authoritative documents; the Makefile groups
+  and delegates, never duplicating validation logic.
+- A `CONFIG` banner with `?=` overrides, exported variables, tool paths,
+  layer lists, and `tput`-based colors silenced when `TERM` is unset.
+- A `RULES` banner with one `.PHONY` declaration listing every target.
+- A `help` target that uses `awk` over the Makefile with `FS = ":.*##"` to
+  print `##@ <Group>` headings and `target: ## description` lines.
+- Groups ordered: Help, Testing, Verification, Sessions, Interactive menus,
+  Runtime & tooling, Documentation, Cleanup. Keep descriptions short.
+- Put catalog aliases in a marked hidden block under Interactive menus.
+
 ## 14. Caveman voice (always on)
 
 The `caveman` skill applies every session without invocation, to internal text

@@ -71,9 +71,6 @@ def tab():
 def border():
     return sh('display-message', '-p', '-t', 'test:1', '#{T:pane-border-format}')
 
-def close_popup():
-    sh('display-popup', '-C', '-c', sh('list-clients', '-F', '#{client_name}'))
-
 def check(name, ok, detail=''):
     global failures
     if ok:
@@ -86,10 +83,10 @@ try:
     time.sleep(0.6)
     drain()
 
-    # Question lights up the tab and pane border in cyan and shows a tmux message.
+    # Question lights up the tab and pane border in cyan (no focus-grabbing text).
     alert('question')
     time.sleep(0.3)
-    out = drain()
+    drain()
     check('question sets @job_done=cyan',
           sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == 'cyan')
     check('question sets @pane_alert',
@@ -98,12 +95,9 @@ try:
           'bg=cyan, fg=black' in tab() and '! 1: one' in tab(), tab())
     check('question renders cyan pane border with !',
           'fg=cyan' in border() and '! sleep' in border(), border())
-    import re
-    check('question shows right-aligned popup below status bar',
-          b'Opencode needs your input' in out
-          and re.search(rb'\x1b\[2;1[0-9]{2}H', out) is not None,
-          'no popup text on row 2 right side')
-    close_popup()
+    check('status bar stays one row high',
+          sh('show-options', '-gv', 'status') == 'on',
+          f'status={sh("show-options", "-gv", "status")}')
 
     # Selecting the window clears both options and restores normal colors.
     sh('select-window', '-t', 'test:1')
