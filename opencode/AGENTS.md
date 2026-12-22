@@ -425,6 +425,12 @@ every implemented feature, even when the wizard might not apply. Do not assume
 the answer and do not create a wizard without an explicit opt-in — a declined
 wizard leaves the deterministic gate intact.
 
+For every implementation task or phase, also state your own opinion on how
+crucial a manual-testing wizard is for that work, with a brief rationale based on
+whether a human-visible boundary exists that deterministic tests cannot cover.
+Give this assessment explicitly even when you recommend against creating a
+wizard; do not treat the standing opt-in question alone as sufficient.
+
 A wizard must follow this contract:
 
 - Opt-in by design: a person invokes it explicitly. Never add it to the required
