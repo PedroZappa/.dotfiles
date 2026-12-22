@@ -71,8 +71,8 @@ def tab():
 def border():
     return sh('display-message', '-p', '-t', 'test:1', '#{T:pane-border-format}')
 
-def clear_message():
-    sh('display-message', '-N', '-d', '1', ' ')
+def close_popup():
+    sh('display-popup', '-C', '-c', sh('list-clients', '-F', '#{client_name}'))
 
 def check(name, ok, detail=''):
     global failures
@@ -98,9 +98,12 @@ try:
           'bg=cyan, fg=black' in tab() and '! 1: one' in tab(), tab())
     check('question renders cyan pane border with !',
           'fg=cyan' in border() and '! sleep' in border(), border())
-    check('question shows tmux notification',
-          b'Opencode needs your input' in out, 'no display-message in client output')
-    clear_message()
+    import re
+    check('question shows right-aligned popup below status bar',
+          b'Opencode needs your input' in out
+          and re.search(rb'\x1b\[2;1[0-9]{2}H', out) is not None,
+          'no popup text on row 2 right side')
+    close_popup()
 
     # Selecting the window clears both options and restores normal colors.
     sh('select-window', '-t', 'test:1')
