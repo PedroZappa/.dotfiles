@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Regression checks for dynamic inactive-tab name truncation.
+# Runs against an isolated tmux server using the user's ~/.tmux.conf.
+set -euo pipefail
+
+SOCKET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/tmux-trunc.XXXXXX")"
+cleanup() {
+    TMUX_TMPDIR="$SOCKET_DIR" tmux -L trunctest kill-server 2>/dev/null || true
+    rm -rf "$SOCKET_DIR"
+}
+trap cleanup EXIT
+
+export TMUX_TMPDIR="$SOCKET_DIR"
+export TMPDIR="${TMPDIR:-/tmp}"
+export TERM=xterm-256color
+export TMUX="$SOCKET_DIR/tmux-$(id -u)/trunctest"
+
+tmux -L trunctest new-session -d -s test -n strdl-nvim 'sleep 60'
+for name in mermaid.nvim strudel-mcp strudel-atlas tree-sitter-strdl tree-sitter-strdl; do
+    tmux -L trunctest new-window -d -t test -n "$name" 'sleep 60'
+done
+
+python3 - "$SOCKET_DIR" <<'PY'
+import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
+
+sock = sys.argv[1]
+env = dict(os.environ, TMUX_TMPDIR=sock, TERM='xterm-256color')
+attach_env = dict(env)
+attach_env.pop('TMUX', None)
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvpe('tmux', ['tmux', '-L', 'trunctest', 'attach', '-t', 'test'], attach_env)
+fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 50, 186, 0, 0))
+
+failures = 0
+
+def sh(*args):
+    return subprocess.check_output(['tmux', '-L', 'trunctest', *args], env=env, text=True).strip()
+
+def label(window):
+    return sh('display-message', '-p', '-t', f'test:{window}', '#{T:window-status-format}')
+
+def current(window):
+    return sh('display-message', '-p', '-t', f'test:{window}', '#{T:window-status-current-format}')
+
+def check(name, ok, detail=''):
+    global failures
+    if ok:
+        print(f'PASS {name}')
+    else:
+        print(f'FAIL {name}: {detail}', file=sys.stderr)
+        failures += 1
+
+try:
+    time.sleep(0.7)
+    sh('select-window', '-t', 'test:5')  # long active name
+    time.sleep(0.3)
+    long_active = label(2)
+    check('inactive name truncated with ellipsis', '…' in long_active, long_active)
+    check('active tab keeps full name',
+          'tree-sitter-strdl' in current(5), current(5))
+
+    sh('select-window', '-t', 'test:1')  # short active name
+    time.sleep(0.3)
+    short_active = label(2)
+    check('active tab full with short name',
+          'strdl-nvim' in current(1), current(1))
+    check('inactive tabs get more room when active name is short',
+          len(short_active) > len(long_active),
+          f'long={long_active} short={short_active}')
+
+    # All six window tabs fit before the right status section on a 186-col client.
+    out = b''
+    deadline = time.time() + 0.5
+    while time.time() < deadline and select.select([fd], [], [], 0.05)[0]:
+        try:
+            out += os.read(fd, 65536)
+        except OSError:
+            break
+    check('right status section follows last tab cleanly',
+          b'6:' in out and b'zedro' in out, 'status sections missing or clipped')
+finally:
+    os.kill(pid, signal.SIGKILL)
+    os.waitpid(pid, 0)
+
+sys.exit(failures)
+PY
