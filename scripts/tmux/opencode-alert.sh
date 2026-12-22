@@ -16,6 +16,7 @@ project=${4:-}
 case "$event" in
   question|permission)
     color=cyan pane_alert=yes notify=1
+    popup_style='bg=black,fg=cyan,bold'
     label=${title:-$project}
     msg="? Opencode needs your input${label:+: $label}"
     ;;
@@ -24,6 +25,7 @@ case "$event" in
     ;;
   error)
     color=red pane_alert= notify=1
+    popup_style='bg=black,fg=red,bold'
     label=${title:-$project}
     msg="! Opencode failed${label:+: $label}"
     ;;
@@ -72,5 +74,19 @@ while IFS= read -r client; do
   [[ -n $client ]] && tmux refresh-client -t "$client" 2>/dev/null || true
 done < <(tmux list-clients -F '#{client_name}' 2>/dev/null)
 if (( notify )); then
-  tmux display-message -N -d 5000 -t "$pane" "$msg"
+  # Compact popup on the line just below the top status bar, right-aligned.
+  # -c is needed so tmux computes R/S against the real client size, not 80x24.
+  sess_name=$(tmux display-message -p -t "$pane" '#{session_name}' 2>/dev/null) || exit 0
+  client=$(tmux list-clients -F '#{client_name} #{client_session}' 2>/dev/null |
+    awk -v s="$sess_name" '$2 == s { print $1; exit }')
+  [[ -n $client ]] || exit 0
+  client_width=$(tmux display-message -p -c "$client" '#{client_width}' 2>/dev/null) || client_width=80
+  width=$(( ${#msg} + 4 ))
+  (( width < 28 )) && width=28
+  (( width > 70 )) && width=70
+  (( width > client_width - 4 )) && width=$(( client_width - 4 ))
+  (( width < 10 )) && width=10
+  tmux display-popup -E -B -y S -x R -w "$width" -h 2 \
+    -s "$popup_style" -c "$client" -e "MSG=$msg" \
+    'printf "%s\n" "$MSG"; sleep 5' >/dev/null 2>&1 &
 fi

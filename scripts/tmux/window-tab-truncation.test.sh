@@ -69,7 +69,25 @@ try:
           len(short_active) > len(long_active),
           f'long={long_active} short={short_active}')
 
-    # All six window tabs fit before the right status section on a 186-col client.
+    # Alert markers (✓/✗/!) add 2 columns each; the budget must shrink
+    # inactive names so the right status section still fits.
+    no_alerts = label(2)
+    for w in (2, 3, 4, 6):
+        sh('set-option', '-w', '-t', f'test:{w}', '@job_done', 'green' if w % 2 else 'cyan')
+    time.sleep(0.3)
+    with_alerts = label(2)
+    import re
+    plain = lambda s: re.sub(r'#\[[^\]]*\]', '', s)
+    check('alert markers shrink inactive names',
+          '! ' in with_alerts and len(plain(with_alerts)) <= len(plain(no_alerts)),
+          f'no_alerts={plain(no_alerts)} with_alerts={plain(with_alerts)}')
+
+    # Select the longest-named tab while all tabs carry alert markers: expanding
+    # the active name must still leave the right status section uncovered.
+    for w in range(1, 7):
+        sh('set-option', '-w', '-t', f'test:{w}', '@job_done', 'green' if w % 2 else 'cyan')
+    sh('select-window', '-t', 'test:5')
+    time.sleep(0.3)
     out = b''
     deadline = time.time() + 0.5
     while time.time() < deadline and select.select([fd], [], [], 0.05)[0]:
@@ -77,8 +95,9 @@ try:
             out += os.read(fd, 65536)
         except OSError:
             break
-    check('right status section follows last tab cleanly',
-          b'6:' in out and b'zedro' in out, 'status sections missing or clipped')
+    check('right status section follows last tab cleanly with alerts and long active name',
+          b'1:' in out and b'6:' in out and b'zedro' in out and b'\x1b[43m' in out,
+          'status sections missing or clipped')
 finally:
     os.kill(pid, signal.SIGKILL)
     os.waitpid(pid, 0)
