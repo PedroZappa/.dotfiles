@@ -56,6 +56,7 @@ fpath+=~/.zfunc; autoload -Uz compinit; compinit
  # tmux
  alias zmux=~/.dotfiles/scripts/tmux/zmux-init.sh
  alias xmux=~/.dotfiles/scripts/tmux/zmux-kill.sh
+ source ~/.dotfiles/scripts/zsh/tmux-job-done.zsh
  
  # Screen Recording
  # kill simplescreenrecorder
