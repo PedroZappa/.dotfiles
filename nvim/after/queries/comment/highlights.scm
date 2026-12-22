@@ -1,21 +1,6 @@
 ; extends
 
-; Doc annotation tags are parsed as plain `text` nodes by the comment grammar.
-; Capturing them here works even in files with many comments, where language
-; injections such as luadoc are not always built.
-
-("text" @comment.tag.parameter
-  (#any-of? @comment.tag.parameter "@param" "@arg" "@argument")
-  (#set! priority 210))
-
-("text" @comment.tag.return
-  (#any-of? @comment.tag.return "@return" "@returns")
-  (#set! priority 210))
-
-("text" @comment.tag.modifier
-  (#any-of? @comment.tag.modifier "@private" "@protected" "@public" "@package")
-  (#set! priority 210))
-
-("text" @comment.tag
-  (#lua-match? @comment.tag "^@[a-zA-Z]")
-  (#set! priority 205))
+; The updated tree-sitter-comment grammar removed the `text` node, so doc
+; annotation tags cannot be captured from the generic comment language.
+; @param/@return/modifier highlighting is handled by the language-specific
+; luadoc, jsdoc and doxygen queries in after/queries/.

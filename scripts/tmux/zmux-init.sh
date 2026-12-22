@@ -11,14 +11,27 @@ declare -A WORKSPACES
 WORKSPACES[rc]="Resource Center:create_rc_session"
 WORKSPACES[dev]="Development Environment:create_dev_session"
 WORKSPACES[strudel]="Strudel Development:create_strudel_session"
+WORKSPACES[opencode]="OpenCode Workspace:create_opencode_session"
 # Add more workspaces here in the future:
 # WORKSPACES[web]="Web Development:create_web_session"
 # WORKSPACES[music]="Music Production:create_music_session"
 
 # Default settings
-DEFAULT_WORKSPACES=("rc" "dev")
+DEFAULT_WORKSPACES=("rc" "dev" "opencode")
 INTERACTIVE=true
 ATTACH_SESSION="DEV"
+
+# Layout of every window in the OPENCODE session (same as STRUDEL window 2):
+# main opencode pane plus a 2-row bottom strip with cava and a shell.
+# Set as a session-name-conditional global hook so new windows in OPENCODE
+# always get this layout while other sessions keep single-pane windows.
+OPENCODE_WINDOW_LAYOUT='
+    split-window -v -l 2 -c "#{pane_current_path}";
+    split-window -h -t :.2 -c "#{pane_current_path}";
+    send-keys -t :.2 "cava" C-m;
+    send-keys -t :.1 "opencode -c" C-m;
+    select-pane -t :.1
+'
 
 # Help function
 show_help() {
@@ -131,7 +144,7 @@ interactive_selection() {
     
     # Add control options
     options+=("all" "default" "done")
-    descriptions+=("Select all workspaces" "Select default workspaces (RC + DEV)" "Finish selection")
+    descriptions+=("Select all workspaces" "Select default workspaces (RC + DEV + OPENCODE)" "Finish selection")
     
     local selected=()
     local PS3="${GRN}Choose workspaces (multiple selections allowed): ${D}"
@@ -295,6 +308,24 @@ create_strudel_session() {
         tmux send-keys -t STRUDEL:2 "cd '$DEV_DIR'" C-m
     fi
     tmux send-keys -t STRUDEL:2 'clear' C-m
+}
+
+create_opencode_session() {
+    echo "${GRN}Creating OPENCODE (OpenCode) session...${D}"
+
+    local dir="${FULL_DEV_DIR:-$DEV_DIR}"
+    tmux new-session -d -s OPENCODE -c "$dir"
+
+    # after-new-session covers the first window of a future OPENCODE session;
+    # after-new-window covers every window created in OPENCODE from now on.
+    # Both check the session name so other sessions keep single-pane windows.
+    local hook_cmd="if-shell -F '#{==:#{session_name},OPENCODE}' '$OPENCODE_WINDOW_LAYOUT'"
+    tmux set-hook -g after-new-session "$hook_cmd"
+    tmux set-hook -g after-new-window "$hook_cmd"
+
+    # Replace the initial blank window so it gets the hook layout as well.
+    tmux new-window -t OPENCODE -n 'opencode' -c "$dir"
+    tmux kill-window -t OPENCODE:1
 }
 
 # Example template for adding new workspaces
