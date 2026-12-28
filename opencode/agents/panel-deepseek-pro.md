@@ -1,7 +1,7 @@
 ---
-description: Independent MiMo-V2.6-Flash (OpenCode Go) panelist for /compare, /council, and /evidence; web-enabled and read-only.
+description: Independent DeepSeek V4 Pro (OpenCode Go) panelist for /compare, /council, and /evidence; web-enabled and read-only.
 mode: all
-model: opencode-go/mimo-v2.6-flash
+model: opencode-go/deepseek-v4-pro#high
 color: "#4dabf7"
 permissions:
   - action: webfetch

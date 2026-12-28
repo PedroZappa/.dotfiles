@@ -1,6 +1,6 @@
 ---
 description: Prepare a pull request with title, body, checks, and review checklist without pushing or creating until approved.
-agent: claude
+agent: orchestrator
 model: opencode-go/hy4-flash#high
 ---
 

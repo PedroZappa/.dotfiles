@@ -1,6 +1,6 @@
 ---
 description: Run a three-round anonymised council (proposals, peer criticism, secret ballot) preserving minority opinions.
-agent: claude
+agent: orchestrator
 model: opencode-go/hy4-flash#high
 ---
 

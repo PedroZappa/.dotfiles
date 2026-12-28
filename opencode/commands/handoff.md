@@ -1,6 +1,6 @@
 ---
 description: Save structured session context to a timestamped handoff file for later restoration.
-agent: claude
+agent: orchestrator
 model: opencode-go/hy4-flash
 ---
 

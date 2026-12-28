@@ -1,6 +1,6 @@
 ---
 description: Restore context from a saved handoff and verify current state before resuming.
-agent: claude
+agent: orchestrator
 model: opencode-go/hy4-flash
 ---
 

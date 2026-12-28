@@ -1,6 +1,6 @@
 ---
 description: Inspect changes, propose a structured Conventional Commit, and create it after approval.
-agent: claude
+agent: orchestrator
 model: opencode-go/hy4-flash
 ---
 

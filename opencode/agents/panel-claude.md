@@ -1,7 +1,7 @@
 ---
-description: Independent Hy4.1 Flash (OpenCode Go) panelist for /compare, /council, and /evidence; web-enabled and read-only.
+description: Independent Claude Haiku 5.5 (OpenCode Go) panelist for /compare, /council, and /evidence; web-enabled and read-only.
 mode: all
-model: opencode-go/hy4-flash#high
+model: opencode-go/claude-haiku-5-5#high
 color: "#d97757"
 permissions:
   - action: webfetch

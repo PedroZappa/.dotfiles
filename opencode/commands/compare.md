@@ -1,6 +1,6 @@
 ---
 description: Collect four independent panel answers and synthesise agreements, disagreements, and unique insights.
-agent: claude
+agent: orchestrator
 model: opencode-go/hy4-flash#high
 ---
 
