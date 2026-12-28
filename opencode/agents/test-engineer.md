@@ -1,6 +1,7 @@
 ---
 description: Senior test engineering specialist focused on test strategy, test architecture, coverage, regression prevention, validation, and test reliability.
 mode: subagent
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"

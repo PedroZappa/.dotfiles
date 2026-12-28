@@ -1,6 +1,7 @@
 ---
 description: Prepare a pull request with title, body, checks, and review checklist without pushing or creating until approved.
 agent: claude
+model: opencode-go/hy4-flash#high
 ---
 
 Prepare a pull request. $ARGUMENTS

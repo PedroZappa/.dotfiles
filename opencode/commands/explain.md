@@ -1,5 +1,6 @@
 ---
 description: Explain complex concepts at three levels of understanding
+model: opencode-go/hy4-flash#high
 ---
 
 Explain the following concept: $ARGUMENTS

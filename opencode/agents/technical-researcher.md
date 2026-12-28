@@ -1,6 +1,7 @@
 ---
 description: Technical research specialist focused on documentation, specifications, technology evaluation, API research, standards, and evidence-based technical analysis. Produces sourced research without implementing changes.
 mode: subagent
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"

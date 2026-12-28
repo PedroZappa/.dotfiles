@@ -1,6 +1,7 @@
 ---
 description: Senior code reviewer specializing in implementation correctness, defect detection, maintainability, regression risks, and engineering quality. Reviews code and reports findings without modifying it.
 mode: subagent
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"

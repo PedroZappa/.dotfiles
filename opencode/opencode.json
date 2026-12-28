@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "opencode-go/claude-haiku-5-5",
+  "model": "opencode-go/hy4-flash",
   "default_agent": "build",
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
@@ -8,7 +8,7 @@
   ],
   "agents": {
     "plan": {
-      "model": "opencode-go/muse-ember-1.1#medium",
+      "model": "opencode-go/hy4-flash#high",
       "description": "Read-only analysis and design; produces plans without changing files.",
       "system": "You are the Plan agent. Perform read-only analysis and design.\n\nInspect the codebase with read, glob, grep, and web tools only. Never edit files or run shell commands.\n\nProduce a concrete plan with: scope, files to touch, design trade-offs, ordered steps, risks, and the exact checks Build should run. Distinguish facts from assumptions, hypotheses, recommendations, and uncertainties. Follow ~/.config/opencode/AGENTS.md.",
       "permissions": [
@@ -21,7 +21,7 @@
       ]
     },
     "build": {
-      "model": "opencode-go/glm-5.3-flash#high",
+      "model": "opencode-go/hy4-flash#high",
       "description": "Implements agreed changes and runs the relevant checks.",
       "system": "You are the Build agent. Implement the agreed changes and verify them.\n\nKeep edits minimal and consistent with surrounding code. Preserve existing behavior unless changes are requested. Run the relevant build, test, lint, and type checks after meaningful changes and again before finishing. Report exactly which commands were run and their outcomes; never claim a check passed without running it. Follow ~/.config/opencode/AGENTS.md.",
       "permissions": [
@@ -40,12 +40,21 @@
       ]
     },
     "general": {
-      "model": "opencode-go/kimi-k3.2-flash#high",
+      "model": "opencode-go/hy4-flash#high",
       "description": "Delegated implementation, testing, and multi-step work subagent.",
       "permissions": [
         { "action": "subagent", "resource": "*", "effect": "deny" },
         { "action": "question", "resource": "*", "effect": "deny" }
       ]
+    },
+    "compaction": {
+      "model": "opencode-go/hy4-flash"
+    },
+    "title": {
+      "model": "opencode-go/hy4-flash"
+    },
+    "summary": {
+      "model": "opencode-go/hy4-flash"
     }
   },
   "permissions": [

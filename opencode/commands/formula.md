@@ -1,5 +1,6 @@
 ---
 description: Give a concise recipe-style formula to learn, explain, or define something
+model: opencode-go/hy4-flash
 ---
 
 Create a concise, high-signal "formula" for: $ARGUMENTS

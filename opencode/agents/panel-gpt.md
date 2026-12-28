@@ -1,7 +1,7 @@
 ---
-description: Independent GPT-6 Luna (OpenCode Go) panelist for /compare, /council, and /evidence; web-enabled and read-only.
+description: Independent DeepSeek V4.1 Flash (OpenCode Go) panelist for /compare, /council, and /evidence; web-enabled and read-only.
 mode: all
-model: opencode-go/gpt-6-luna#high
+model: opencode-go/deepseek-v4.1-flash#high
 color: "#10a37f"
 permissions:
   - action: webfetch

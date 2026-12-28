@@ -1,6 +1,7 @@
 ---
 description: Collect four independent panel answers and synthesise agreements, disagreements, and unique insights.
 agent: claude
+model: opencode-go/hy4-flash#high
 ---
 
 Compare four independent expert answers on: $ARGUMENTS

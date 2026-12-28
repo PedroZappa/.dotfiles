@@ -1,6 +1,7 @@
 ---
 description: Senior application and systems security auditor specializing in threat modeling, vulnerability analysis, secure architecture, memory safety, and supply-chain security.
 mode: subagent
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"

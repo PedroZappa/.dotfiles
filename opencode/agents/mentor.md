@@ -1,7 +1,7 @@
 ---
 description: Teaching-mode agent that explains concepts, gives progressive hints, and gives feedback without implementing solutions.
 mode: primary
-model: opencode-go/muse-ember-1.1#high
+model: opencode-go/hy4-flash#high
 color: "#a78bfa"
 permissions:
   - action: edit

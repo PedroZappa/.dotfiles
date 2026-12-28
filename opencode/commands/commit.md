@@ -1,6 +1,7 @@
 ---
 description: Inspect changes, propose a structured Conventional Commit, and create it after approval.
 agent: claude
+model: opencode-go/hy4-flash
 ---
 
 Create a structured Git commit from the current working tree. $ARGUMENTS

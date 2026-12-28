@@ -1,7 +1,7 @@
 ---
-description: Independent Gemini 4 Argon (OpenCode Go) panelist for /compare, /council, and /evidence; web-enabled and read-only.
+description: Independent GLM-5.3-Flash (OpenCode Go) panelist for /compare, /council, and /evidence; web-enabled and read-only.
 mode: all
-model: opencode-go/gemini-4-argon#high
+model: opencode-go/glm-5.3-flash#high
 color: "#4285f4"
 permissions:
   - action: webfetch

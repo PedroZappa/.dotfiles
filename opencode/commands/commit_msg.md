@@ -1,5 +1,6 @@
 ---
 description: Review repository changes and create a commit message
+model: opencode-go/hy4-flash
 ---
 
 Check the current working directory for Git repository changes.

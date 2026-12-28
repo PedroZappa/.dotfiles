@@ -1,6 +1,7 @@
 ---
 description: Senior software architect specializing in system design, architectural decision-making, modularity, maintainability, and technical trade-off analysis. Reviews and proposes architectures without implementing them.
 mode: subagent
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"

@@ -1,6 +1,7 @@
 ---
 description: Restore context from a saved handoff and verify current state before resuming.
 agent: claude
+model: opencode-go/hy4-flash
 ---
 
 Load and restore a saved session handoff: $ARGUMENTS

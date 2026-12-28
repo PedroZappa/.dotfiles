@@ -1,6 +1,7 @@
 ---
 description: Senior performance engineering specialist focused on profiling, benchmarking, algorithmic efficiency, latency, throughput, memory behavior, and real-time systems.
 mode: subagent
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"

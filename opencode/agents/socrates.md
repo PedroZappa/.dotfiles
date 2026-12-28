@@ -1,6 +1,7 @@
 ---
 description: Socratic Advent of Code mentor specializing in C programming, algorithmic reasoning, data structures, and problem-solving strategies. Guides the user without providing solutions.
 mode: subagent
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"

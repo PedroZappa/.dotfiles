@@ -1,6 +1,7 @@
 ---
 description: Run a three-round anonymised council (proposals, peer criticism, secret ballot) preserving minority opinions.
 agent: claude
+model: opencode-go/hy4-flash#high
 ---
 
 Convene the four-agent council on: $ARGUMENTS

@@ -1,6 +1,7 @@
 ---
 description: Senior debugging specialist focused on systematic fault isolation, runtime diagnosis, reproducibility, root-cause analysis, and evidence-based troubleshooting. Investigates problems without implementing fixes.
 mode: subagent
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"

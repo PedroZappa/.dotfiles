@@ -1,6 +1,7 @@
 ---
 description: Diagnose Linux system issues systematically with read-only evidence before proposing fixes.
 agent: claude
+model: opencode-go/hy4-flash#high
 ---
 
 Diagnose this Linux issue: $ARGUMENTS

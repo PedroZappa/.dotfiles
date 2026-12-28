@@ -1,6 +1,7 @@
 ---
 description: Switch to teaching mode with conceptual explanations, progressive hints, and feedback without implementing solutions.
 agent: mentor
+model: opencode-go/hy4-flash#high
 ---
 
 Switch to teaching mode and guide me on: $ARGUMENTS

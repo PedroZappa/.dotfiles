@@ -1,6 +1,7 @@
 ---
 description: Run the project's tests and checks, diagnose failures, and fix code with regression coverage.
 agent: build
+model: opencode-go/hy4-flash#high
 ---
 
 Test and fix: $ARGUMENTS

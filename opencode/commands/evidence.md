@@ -1,6 +1,7 @@
 ---
 description: Run four parallel literature reviews, then verify sources, deduplicate studies, and assess uncertainty.
 agent: claude
+model: opencode-go/hy4-flash#high
 ---
 
 Build an evidence review on: $ARGUMENTS
