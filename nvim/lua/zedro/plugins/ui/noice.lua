@@ -85,7 +85,10 @@ return {
         signature = {
           enabled = true,
           auto_open = {
-            enabled = true,
+            -- blink.cmp already opens signature help on LSP trigger characters;
+            -- letting noice auto-open it too produces two identical reference
+            -- floats on `method(`. Keep noice for manual signature/hover.
+            enabled = false,
             trigger = true, -- Automatically show signature help when typing a trigger character from the LSP
             luasnip = true, -- Will open signature help when jumping to Luasnip insert nodes
             throttle = 50,  -- Debounce lsp signature help request by 50ms
@@ -166,7 +169,8 @@ return {
           },
           size = {
             width = 60,
-            height = 10,
+            height = "auto",
+            max_height = 7,
           },
           border = {
             style = rounded_border_style,

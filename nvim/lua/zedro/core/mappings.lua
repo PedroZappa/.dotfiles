@@ -117,8 +117,12 @@ keymap.set("n", "j", "v:count == 0 ? 'gj' : 'j'", { expr = true, silent = true }
 -- Move text up and down
 keymap.set("v", "J", ":m '>+1<CR>gv=gv")
 keymap.set("v", "K", ":m '<-2<CR>gv=gv")
--- Inserting
-keymap.set("i", "<C-n>", "<C-e><C-o>A;<ESC>", { desc = "insert semicolon at the end of the line" })
+-- Inserting: navigate completion when a popup is visible, otherwise append ;
+keymap.set("i", "<C-n>", function()
+  local keys = vim.fn.pumvisible() == 1 and "<C-n>" or "<C-e><C-o>A;<ESC>"
+  vim.api.nvim_feedkeys(
+    vim.api.nvim_replace_termcodes(keys, true, false, true), "n", false)
+end, { desc = "next completion item, or insert semicolon at the end of the line" })
 -- Join
 keymap.set("n", "J", "mzJ`z", { desc = "Join lines w/out spaces" })
 -- Search & Replace Scripts

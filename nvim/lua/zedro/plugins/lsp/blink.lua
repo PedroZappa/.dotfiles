@@ -115,10 +115,11 @@ return {
       -- } },
 
       menu = {
-        -- auto_show = function(ctx)
-        --   return ctx.mode ~= "default"
-        -- end,
-        auto_show = true,
+        -- strdl.nvim drives completion in Strudel buffers (native omnifunc +
+        -- editor-side widget option keys); blink.cmp keeps signature help.
+        auto_show = function(ctx)
+          return vim.bo[ctx.bufnr].filetype ~= "strudel"
+        end,
         border = "single",
         draw = {
           components = {
@@ -155,6 +156,9 @@ return {
     -- elsewhere in your config, without redefining it, due to `opts_extend`
     sources = {
       default = { "lsp", "path", "snippets", "buffer" },
+      per_filetype = {
+        strudel = { inherit_defaults = false },
+      },
       providers = {
         avante = {
           module = "blink-cmp-avante",
