@@ -3,12 +3,8 @@
   "runtime.version": "Lua 5.1",
   "diagnostics.globals": [
     "vim",
+    "bit",
     "get_element_id_at_cursor"
   ],
-  "diagnostics.libraryFiles": "Disable",
-  "workspace.checkThirdParty": false,
-  "workspace.library": [
-    "$VIMRUNTIME",
-    "${3rd}/luv/library"
-  ]
+  "workspace.checkThirdParty": false
 }

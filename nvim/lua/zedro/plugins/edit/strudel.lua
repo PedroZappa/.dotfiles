@@ -88,7 +88,7 @@ return {
 
   parser = {
     abi = 15,
-    pin = '2.2.1',
+    -- Omit pin so strdl.nvim uses its current validated parser pin.
     language = 'strudel',
     scope = 'source.strdl',
     auto_install = false,

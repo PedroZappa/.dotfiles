@@ -322,7 +322,9 @@ return {
       preset = {
         -- Defaults to a picker that supports `fzf-lua`, `telescope.nvim` and `mini.pick`
         ---@type fun(cmd:string, opts:table)|nil
-        pick = "telescope.nvim",
+        pick = function(cmd, opts)
+          require("telescope.builtin")[cmd == "files" and "find_files" or cmd](opts)
+        end,
         -- Used by the `keys` section to show keymaps.
         -- Set your custom keymaps here.
         -- When using a function, the `items` argument are the default keymaps.
@@ -343,7 +345,7 @@ return {
           },
           { icon = "󰒲 ", key = "l", desc = "Get Lazy", action = ":Lazy", enabled = package.loaded.lazy ~= nil },
           { icon = " ", key = "m", desc = "Get Mason", action = ":Mason", enabled = package.loaded.lazy ~= nil },
-          { icon = " ", key = "a", desc = "Get MCP-Hub", action = ":MCPHub", enabled = package.loaded.lazy ~= nil },
+          -- { icon = " ", key = "a", desc = "Get MCP-Hub", action = ":MCPHub", enabled = package.loaded.lazy ~= nil },
           { icon = " ", key = "q", desc = "Quit", action = ":qa" },
         },
         -- Used by the `header` section
@@ -634,7 +636,7 @@ return {
         debug = " ",
         trace = " ",
       },
-      keep = function(notif)
+      keep = function()
         return vim.fn.getcmdpos() > 0
       end,
       ---@type snacks.notifier.style
@@ -1124,11 +1126,9 @@ return {
       ---@type snacks.win.Config
       win = { style = "zen" },
       --- Callback when the window is opened.
-      ---@param win snacks.win
-      on_open = function(win) end,
+      on_open = function() end,
       --- Callback when the window is closed.
-      ---@param win snacks.win
-      on_close = function(win) end,
+      on_close = function() end,
       --- Options for the `Snacks.zen.zoom()`
       ---@type snacks.zen.Config
       zoom = {

@@ -1,6 +1,7 @@
 local features = require("zedro.features")
 
 -- https://github.com/j-hui/fidget.nvim
+-- Active notifications + LSP progress UI; also required by rest.nvim (fidget.progress).
 return {
   "j-hui/fidget.nvim",
   enabled = features.fidget,

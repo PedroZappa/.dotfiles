@@ -22,8 +22,3 @@ end
 -- 42 Header Settings (override with USER42 / MAIL42 if needed)
 vim.g.user42 = vim.env.USER42 or "zedro"
 vim.g.mail42 = vim.env.MAIL42 or "zedro@student.42porto.com"
-
--- Rest.nvim
-vim.g.rest_nvim = {
-  -- ...
-}

@@ -48,17 +48,18 @@ return {
         },
       },
       notify = {
-        -- Noice can be used as `vim.notify` so you can route any notification like other messages
-        -- Notification messages have their level and other properties set.
-        -- event is always "notify" and kind can be any log level as a string
-        -- The default routes will forward notifications to nvim-notify
-        -- Benefit of using Noice for this is the routing and consistent history view
+        -- Fidget is the active notification and LSP progress UI.
         enabled = false,
         view = "notify",
       },
+      messages = {
+        -- Let Neovim render plain messages and Fidget render vim.notify / LSP progress.
+        -- Noice stays active for cmdline, hover and signature help only.
+        enabled = false,
+      },
       lsp = {
         progress = {
-          enabled = true,
+          enabled = false, -- Fidget renders LSP progress
           -- Lsp Progress is formatted using the builtins for lsp_progress. See config.format.builtin
           -- See the section on formatting for more details on how to customize.
           --- @type NoiceFormat|string
@@ -98,8 +99,8 @@ return {
           opts = {},        -- merged with defaults from documentation
         },
         message = {
-          -- Messages shown by lsp servers
-          enabled = true,
+          -- Messages shown by lsp servers go to Fidget via vim.notify
+          enabled = false,
           view = "notify",
           opts = {},
         },
@@ -185,7 +186,7 @@ return {
       presets = {
         bottom_search = true,         -- use a classic bottom cmdline for search
         command_palette = true,       -- position the cmdline and popupmenu together
-        long_message_to_split = true, -- long messages will be sent to a split
+        long_message_to_split = false, -- messages are handled by Neovim / Fidget
         inc_rename = false,           -- enables an input dialog for inc-rename.nvim
         lsp_doc_border = false,       -- add a border to hover docs and signature help
       },
