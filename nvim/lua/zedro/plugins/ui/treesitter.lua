@@ -74,9 +74,6 @@ return {
     --   zindex = 20,     -- The Z-index of the context window
     --   on_attach = nil, -- (fun(buf: integer): boolean) return false to disable attaching
     -- })
-    -- Jump to context
-    vim.keymap.set("n", "[c", function()
-      require("treesitter-context").go_to_context(vim.v.count1)
-    end, { silent = true })
+
   end,
 }

@@ -28,6 +28,7 @@ require("lazy").setup({
     checker = {
       enabled = true,
       notify = false,
+      frequency = 86400, -- check for plugin updates once a day, not every hour
     },
     -- Initialize lazy with dynamic loading of anything in the plugins directory
     change_detection = {

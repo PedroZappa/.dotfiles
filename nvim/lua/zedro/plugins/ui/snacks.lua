@@ -9,7 +9,7 @@ local get_neovim_version = function()
 end
 
 -- All custo
-Headers = {
+local Headers = {
   --  [[
   -- ⣿⣿⣿⡟⠁⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠙⣿⣿⣿⣿
   -- ⣿⣿⣿⠁⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠄⠈⢿⣿⣿
@@ -284,16 +284,25 @@ return {
     },
     bigfile = {
       enabled = true,
-      notify = true,              -- show notification when big file detected
-      size = (1.5 * 1024 * 1024), -- 1.5MB
-      line_length = 1000,         -- average line length (useful for minified files)
+      notify = false,          -- big-file toast is noise
+      size = 512 * 1024,       -- 512KB (source files >10k lines still benefit)
+      line_length = 1000,      -- average line length (useful for minified files)
       -- Enable or disable features when big file detected
       ---@param ctx {buf: number, ft:string}
       setup = function(ctx)
         if vim.fn.exists(":NoMatchParen") ~= 0 then
           vim.cmd([[NoMatchParen]])
         end
-        Snacks.util.wo(0, { foldmethod = "manual", statuscolumn = "", conceallevel = 0 })
+        Snacks.util.wo(0, {
+          foldmethod = "manual",
+          statuscolumn = "",
+          conceallevel = 0,
+          winbar = "",
+          cursorline = false,
+        })
+        vim.diagnostic.enable(false, { bufnr = ctx.buf })
+        pcall(vim.treesitter.stop, ctx.buf)
+        vim.b[ctx.buf].indentblankline_disable = true
         vim.b.minianimate_disable = true
         vim.schedule(function()
           if vim.api.nvim_buf_is_valid(ctx.buf) then

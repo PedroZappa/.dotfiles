@@ -1,5 +1,8 @@
+local features = require("zedro.features")
+
 return {
   "nomnivore/ollama.nvim",
+  enabled = features.ai,
   dependencies = {
     "nvim-lua/plenary.nvim",
   },

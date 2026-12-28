@@ -2,11 +2,13 @@ local keymap = vim.keymap -- for conciseness
 
 -- General Mappings --
 keymap.set({ "n", "v" }, "<Space>", "<Nop>", { silent = true })
-keymap.set("n", "gx", ":!open <c-r><c-a><CR>") -- open URL under cursor
+keymap.set("n", "gx", function()
+  vim.ui.open(vim.fn.expand("<cfile>"))
+end, { desc = "Open URL/file under cursor" })
 
 -- Get Help
 keymap.set("n", "<leader>h", ":vertical help ", { desc = "Get Help on..." })
-keymap.set("n", "<leadeo", ":vert options<CR>", { desc = "Open Options in a vertical split" })
+keymap.set("n", "<leader>eo", ":vert options<CR>", { desc = "Open Options in a vertical split" })
 keymap.set("n", "<leader>mas", ":Man ascii<CR>", { desc = "Get ASCII Man Page" })
 -- Diagnostic keymaps
 vim.keymap.set("n", "[d", vim.diagnostic.goto_prev)
@@ -39,8 +41,7 @@ keymap.set("n", "<leader>wa", ":wqa<cr>", { desc = "save and close all" })
 keymap.set("n", "<leader>wq", ":wq<cr>", { desc = "save and close all" })
 keymap.set("i", "jk", "<Esc>", { desc = "esc and save" })
 keymap.set("n", "<leader>w", ":wall<CR>", { desc = "save all" })
-keymap.set("n", "qq", "@a", { desc = "close all" })
-keymap.set("n", "qf", ":q!<cr>", { desc = "close current bufferall without saving" })
+keymap.set("n", "qf", ":q!<cr>", { desc = "Close current window without saving" })
 keymap.set(
   "n",
   "<leader>tf",
@@ -49,7 +50,20 @@ keymap.set(
 )
 keymap.set("n", "<leader>_", "5<c-w>-", { remap = true, silent = false })
 keymap.set("n", "<leader>+", "5<c-w>+", { remap = true, silent = false })
-keymap.set("n", "<C-q>", ":bp<bar>sp<bar>bn<bar>bd<CR><CR>", { desc = "Close active buffer" })
+keymap.set("n", "<C-q>", function()
+  local buf = vim.api.nvim_get_current_buf()
+  if vim.bo[buf].modified then
+    vim.notify("Buffer has unsaved changes", vim.log.levels.WARN)
+    return
+  end
+  local prev = vim.fn.bufnr("#")
+  if prev ~= -1 and prev ~= buf and vim.api.nvim_buf_is_valid(prev) then
+    vim.api.nvim_set_current_buf(prev)
+  else
+    vim.cmd("enew")
+  end
+  vim.api.nvim_buf_delete(buf, { force = false })
+end, { desc = "Close active buffer" })
 keymap.set("n", "<leader>xs", ":clo<CR>", { desc = "Close split" })
 keymap.set("n", "<tab>", ":bnext<CR>", { desc = "Next buffer" })
 keymap.set("n", "<S-Tab>", ":bprevious<CR>", { desc = "Previous buffer" })
@@ -58,8 +72,8 @@ keymap.set("n", "<S-Tab>", ":bprevious<CR>", { desc = "Previous buffer" })
 -- Resizing window
 keymap.set("n", "<C-up>", "<C-w>+", { desc = "Up" })
 keymap.set("n", "<C-down>", "<C-w>-", { desc = "Down" })
-keymap.set("n", "<C-left>", "<C-w>>", { desc = "Left" })
-keymap.set("n", "<C-right>", "<C-w><", { desc = "Right" })
+keymap.set("n", "<C-left>", "<C-w><", { desc = "Narrow window" })
+keymap.set("n", "<C-right>", "<C-w>>", { desc = "Widen window" })
 -- Splitting windows
 keymap.set("n", "<leader>vs", ":vsplit<CR>", { desc = "Vertical split" })
 keymap.set("n", "<leader>hs", ":split<CR>", { desc = "Horizontal split" })
@@ -111,18 +125,9 @@ keymap.set("n", "<leader>L", "vg_", { desc = "select to end of line" })
 keymap.set("n", "<leader>sa", "ggVG", { desc = "Select all" })
 keymap.set("n", "<leader>sap", "ggVGp", { desc = "Select all & paste" })
 keymap.set("n", "<leader>gp", "`[v`]", { desc = "Select last pasted text" })
--- Remap for dealing with word wrap
-keymap.set("n", "k", "v:count == 0 ? 'gk' : 'k'", { expr = true, silent = true })
-keymap.set("n", "j", "v:count == 0 ? 'gj' : 'j'", { expr = true, silent = true })
 -- Move text up and down
 keymap.set("v", "J", ":m '>+1<CR>gv=gv")
 keymap.set("v", "K", ":m '<-2<CR>gv=gv")
--- Inserting: navigate completion when a popup is visible, otherwise append ;
-keymap.set("i", "<C-n>", function()
-  local keys = vim.fn.pumvisible() == 1 and "<C-n>" or "<C-e><C-o>A;<ESC>"
-  vim.api.nvim_feedkeys(
-    vim.api.nvim_replace_termcodes(keys, true, false, true), "n", false)
-end, { desc = "next completion item, or insert semicolon at the end of the line" })
 -- Join
 keymap.set("n", "J", "mzJ`z", { desc = "Join lines w/out spaces" })
 -- Search & Replace Scripts
@@ -156,21 +161,42 @@ local function replace_symbol_in_workspace()
 end
 keymap.set("n", "<leader>srs", replace_symbol_in_workspace, { desc = "Replace symbol in workspace" })
 
--- Quote Toggler
+-- Toggle the quote pair around the cursor (' -> " -> ` -> ')
 keymap.set("n", "<leader>tq", function()
   local line = vim.api.nvim_get_current_line()
-  local col = vim.fn.col(".")
-  local new_line = line:gsub("(['\"`])(.-[^\\])%1", function(q, content)
-    if q == "'" then
-      return '"' .. content .. '"'
-    elseif q == '"' then
-      return "`" .. content .. "`"
-    else
-      return "'" .. content .. "'"
+  local col = vim.api.nvim_win_get_cursor(0)[2] + 1
+  local next_quote = { ["'"] = '"', ['"'] = "`", ["`"] = "'" }
+  local open_pos, quote
+  for i = col, 1, -1 do
+    local c = line:sub(i, i)
+    if next_quote[c] and (i == 1 or line:sub(i - 1, i - 1) ~= "\\") then
+      open_pos, quote = i, c
+      break
     end
-  end)
+  end
+  if not open_pos then
+    vim.notify("No quote before cursor", vim.log.levels.WARN)
+    return
+  end
+  local close_pos
+  for i = open_pos + 1, #line do
+    local c = line:sub(i, i)
+    if c == quote and line:sub(i - 1, i - 1) ~= "\\" then
+      close_pos = i
+      break
+    end
+  end
+  if not close_pos then
+    vim.notify("No matching closing quote", vim.log.levels.WARN)
+    return
+  end
+  local replacement = next_quote[quote]
+  local new_line = line:sub(1, open_pos - 1)
+    .. replacement
+    .. line:sub(open_pos + 1, close_pos - 1)
+    .. replacement
+    .. line:sub(close_pos + 1)
   vim.api.nvim_set_current_line(new_line)
-  vim.fn.cursor(vim.fn.line("."), col)
 end, { desc = "Toggle quote style" })
 
 -- PATH OPERATIONS --
@@ -230,12 +256,12 @@ keymap.set("n", "<leader>mk", ":vertical terminal make<CR>G", { desc = "Run Make
 --
 -- Scripts
 --
-keymap.set(
-  "n",
-  "<leader>ccc",
-  ":!setsid ~/.dotfiles/scripts/autocompile.sh % &<CR>",
-  { desc = "Run autocompile.sh Script" }
-)
+keymap.set("n", "<leader>ccc", function()
+  vim.fn.jobstart({
+    vim.fn.expand("~/.dotfiles/scripts/autocompile.sh"),
+    vim.fn.expand("%"),
+  }, { detach = true })
+end, { desc = "Run autocompile.sh Script" })
 
 -- Parrot Crash
 keymap.set(

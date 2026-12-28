@@ -1,5 +1,8 @@
+local features = require("zedro.features")
+
 return {
   "zbirenbaum/copilot.lua",
+  enabled = features.ai,
   cmd = "Copilot",
   event = "InsertEnter",
   config = function()

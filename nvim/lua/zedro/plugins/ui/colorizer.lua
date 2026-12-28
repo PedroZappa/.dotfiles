@@ -1,3 +1,0 @@
-return {
-  -- 'MrSloth-dev/NvimColorizer'
-}

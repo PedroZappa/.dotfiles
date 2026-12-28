@@ -1,0 +1,10 @@
+--- Central switches for optional plugin groups and overlapping roles.
+--- Flip a flag to true/false to enable or disable that plugin without uninstalling it.
+return {
+  ai = true,             -- Copilot, Ollama
+  colorizers = true,     -- color highlighter / picker group
+  markdown = true,       -- Markdown preview and TOC
+  nerdcommenter = false, -- Comment.nvim is the active comment plugin
+  nvim_colorizer = false, -- nvim-highlight-colors is the active highlighter
+  fidget = false,        -- noice.nvim already renders LSP progress
+}

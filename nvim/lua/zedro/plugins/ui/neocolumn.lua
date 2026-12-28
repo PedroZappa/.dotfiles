@@ -1,6 +1,9 @@
 return {
   'ecthelionvi/NeoColumn.nvim',
   event = "BufReadPre",
+  keys = {
+    { "<leader>nc", "<cmd>ToggleNeoColumn<cr>", noremap = true, silent = true, desc = "Toggle NeoColumn" },
+  },
   opts = {
     fg_color = "",
     bg_color = "",
@@ -11,5 +14,4 @@ return {
     },
     -- excluded_ft = { "text", "markdown" },
   },
-  vim.keymap.set("n", "<leader>nc", "<cmd>ToggleNeoColumn<cr>", { noremap = true, silent = true }),
 }

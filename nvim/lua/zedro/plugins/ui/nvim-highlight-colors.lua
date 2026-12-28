@@ -1,5 +1,8 @@
+local features = require("zedro.features")
+
 return {
   'brenoprata10/nvim-highlight-colors',
+  enabled = features.colorizers,
   event = 'VeryLazy',
   config = function()
     require('nvim-highlight-colors').setup {

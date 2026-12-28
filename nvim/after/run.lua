@@ -1,2 +1,1 @@
--- Run on startup
-vim.cmd("lua require('zedro.plugins.ui.neocolumn').ToggleNeoColumn")
+-- NeoColumn is enabled by its opts.always_on setting; no startup toggle needed.

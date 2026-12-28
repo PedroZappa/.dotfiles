@@ -1,8 +1,6 @@
 return {
   "andrewferrier/wrapping.nvim",
-  config = function()
-    require("wrapping").setup(opts)
-  end,
+  cmd = { "ToggleWrapMode", "SoftWrapMode", "HardWrapMode" },
   opts = {
     notify_on_switch = true,
     auto_set_mode_filetype_allowlist = {

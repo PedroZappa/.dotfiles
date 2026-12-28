@@ -1,3 +1,6 @@
+local features = require("zedro.features")
+
 return {
-  'preservim/nerdcommenter'
+  'preservim/nerdcommenter',
+  enabled = features.nerdcommenter,
 }

@@ -1,8 +1,14 @@
 {
-    "diagnostics.globals": [
-        "get_element_id_at_cursor"
-    ],
-    "diagnostics.disable": [
-        "undefined-global"
-    ]
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.1",
+  "diagnostics.globals": [
+    "vim",
+    "get_element_id_at_cursor"
+  ],
+  "diagnostics.libraryFiles": "Disable",
+  "workspace.checkThirdParty": false,
+  "workspace.library": [
+    "$VIMRUNTIME",
+    "${3rd}/luv/library"
+  ]
 }

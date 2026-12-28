@@ -24,7 +24,7 @@ local tab_width = 2
 opt.tabstop = tab_width
 opt.softtabstop = tab_width
 opt.shiftwidth = tab_width
-opt.expandtab = false
+opt.expandtab = true
 -- Buffer tabs
 opt.showtabline = 2
 -- opt.winbar = '=%=%k %r %h %m %f %w'
@@ -44,13 +44,14 @@ opt.splitright = true
 opt.equalalways = false
 
 -- Cursor
-opt.cursorcolumn = true
+opt.cursorcolumn = false
 opt.cursorline = true
 opt.formatoptions:remove("o")
 -- opt.colorcolumn = '80';  -- Overriden for NeoColumn
 
--- sync with system Clipboard (through + register)
-opt.clipboard = "unnamedplus"
+-- Keep yanks internal (no pbcopy on every yy/dd). Use <leader>y / "+y to copy
+-- to the system clipboard and "+p to paste from it.
+opt.clipboard = ""
 
 -- Scroll
 -- opt.scrolloff = 7
@@ -70,8 +71,8 @@ vim.opt.foldlevelstart = 99
 vim.opt.foldenable = true                   -- Enable folding
 vim.opt.foldlevel = 99                      -- Open most folds by default
 vim.opt.foldnestmax = 10                    -- Maximum fold nesting
-vim.opt.foldminlines = 1                    -- Minimum number of lines for a fold
-opt.foldexpr = "nvim_treesitter#foldexpr()" -- Utilize Treesitter folds
+vim.opt.foldminlines = 3                    -- Minimum number of lines for a fold
+opt.foldexpr = "v:lua.vim.treesitter.foldexpr()" -- Utilize Treesitter folds
 
 -- Spelling
 opt.spell = false
@@ -96,9 +97,6 @@ opt.inccommand = "split"
 
 -- Set completeopt to have a better completion experience
 vim.opt.completeopt = 'menuone,noselect'
-
--- LSP
-vim.g.bulitin_lsp = true
 
 -- Other
 opt.showcmd = true
@@ -137,7 +135,7 @@ opt.fillchars:append({
 opt.backspace = "indent,eol,start"
 
 -- Time
-opt.updatetime = 50
+opt.updatetime = 200
 
 -- Other
 opt.isfname:append("@-@")

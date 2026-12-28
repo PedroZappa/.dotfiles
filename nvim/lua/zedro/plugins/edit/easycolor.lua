@@ -1,5 +1,8 @@
+local features = require("zedro.features")
+
 return {
   "neph-iap/easycolor.nvim",
+  enabled = features.colorizers,
   dependencies = { "stevearc/dressing.nvim" }, -- Optional, but provides better UI for editing the formatting template
   opts = {
     ui = {

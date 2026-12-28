@@ -1,5 +1,6 @@
 return {
 	"MrSloth-dev/42-NorminetteNvim",
+	keys = { { "<leader>nrm", desc = "Run Norminette" } },
 	dependencies = {
     "nvim-lua/plenary.nvim",
     "echasnovski/mini.icons"

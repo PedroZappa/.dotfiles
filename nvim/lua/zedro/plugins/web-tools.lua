@@ -1,6 +1,6 @@
 return {
 	'ray-x/web-tools.nvim',
-	lazy = true,
+	ft = { 'http', 'hurl' },
 	config = function()
 		require'web-tools'.setup({
 			keymaps = {

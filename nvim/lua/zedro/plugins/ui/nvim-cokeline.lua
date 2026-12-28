@@ -63,7 +63,7 @@ return {
               return '🬗🬥🬢🬤🬶🬢🬶🬢🬗🬥🬢🬤🬶🬢🬗🬥🬢🬤🬶🬢🬗🬥🬢🬤🬶🬢🬗🬥🬢🬤🬥🬶🬢🬗🬥🬢🬤🬶🬢'
             end,
             fg = purple,
-            bg = function() return get_hex('NvimTreeNormal', 'bg') end,
+            bg = function() return get_hex('NeoTreeNormal', 'bg') end,
             bold = true,
           },
         }

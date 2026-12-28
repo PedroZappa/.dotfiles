@@ -1,5 +1,6 @@
 return {
   'FabijanZulj/blame.nvim',
+  cmd = 'BlameToggle',
   opts = {
     date_format = "%d.%m.%Y",
     virtual_style = "right_align",
