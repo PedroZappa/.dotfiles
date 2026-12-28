@@ -13,8 +13,8 @@ limits are reached.
 
 | Layer | Agent(s) | Model | Mode | Role |
 | --- | --- | --- | --- | --- |
-| Primary orchestration | `claude` (default), `gpt` | `opencode-go/claude-haiku-5-5#xhigh`, `opencode-go/gpt-6-luna#xhigh` | `primary` | Reasoning, delegation, final verification |
-| Analysis / implementation | `plan`, `build` | `opencode-go/muse-ember-1.1#medium`, `opencode-go/glm-5.3-flash#high` | `primary` | Read-only analysis and design; implementation and checks |
+| Primary orchestration | `claude`, `gpt` | `opencode-go/claude-haiku-5-5#xhigh`, `opencode-go/gpt-6-luna#xhigh` | `primary` | Reasoning, delegation, final verification |
+| Analysis / implementation | `plan`, `build` (default) | `opencode-go/muse-ember-1.1#medium`, `opencode-go/glm-5.3-flash#high` | `primary` | Read-only analysis and design; implementation and checks |
 | Background subagents | `explore`, `general` | `opencode-go/deepseek-v4.1-flash#low`, `opencode-go/kimi-k3.2-flash#high` | `subagent` | Fast codebase search; delegated implementation and testing |
 | Panel | `panel-claude`, `panel-gpt`, `panel-gemini`, `panel-deepseek-pro` | `opencode-go/claude-haiku-5-5#high`, `opencode-go/gpt-6-luna#high`, `opencode-go/gemini-4-argon#high`, `opencode-go/deepseek-v4-pro#high` | `all` | Four independent, web-enabled, read-only agents |
 | Teaching | `mentor` | `opencode-go/muse-ember-1.1#high` | `primary` | Socratic explanations, opt-in progressive hints, feedback without implementing |
