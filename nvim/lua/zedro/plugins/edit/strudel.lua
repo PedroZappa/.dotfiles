@@ -88,7 +88,7 @@ return {
 
   parser = {
     abi = 15,
-    pin = '2.1.1',
+    pin = '2.2.1',
     language = 'strudel',
     scope = 'source.strdl',
     auto_install = false,
@@ -97,7 +97,6 @@ return {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.5.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
