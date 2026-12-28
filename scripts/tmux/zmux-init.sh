@@ -353,7 +353,6 @@ create_strudel_session() {
     tmux split-window -h -c "$project" -t STRUDEL:1.2
     tmux select-pane -t STRUDEL:1.1
     tmux rename-window -t STRUDEL:1 "$(basename "$project")"
-    tmux new-window -t STRUDEL:2 -n '...' -c "$project"
 }
 
 create_opencode_session() {
