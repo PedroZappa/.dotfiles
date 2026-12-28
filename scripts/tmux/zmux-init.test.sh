@@ -45,9 +45,15 @@ for app in opencode cava; do
     chmod +x "$STUB_DIR/$app"
 done
 export PATH="$STUB_DIR:$PATH"
-# tmux hooks resolve commands from the server's global PATH, not the client's.
+# tmux hooks and panes resolve commands from the server's global environment.
+# An isolated ZDOTDIR stops the user's .zshenv from prepending its own PATH
+# ahead of the stubs (and prevents launching the real opencode/cava).
+ZDOTDIR_TEST="$SOCKET_DIR/zdotdir"
+mkdir -p "$ZDOTDIR_TEST"
+printf 'export PATH="%q:$PATH"\n' "$STUB_DIR" > "$ZDOTDIR_TEST/.zshenv"
 tmux new-session -d -s _ZMUX_TEST_BOOT
 tmux set-environment -g PATH "$STUB_DIR:$PATH"
+tmux set-environment -g ZDOTDIR "$ZDOTDIR_TEST"
 
 failures=0
 
@@ -138,12 +144,9 @@ for target in DEV:1 DEV:2; do
     fi
 done
 
-# STRUDEL windows use OPENCODE's 3-pane geometry, with plain shells only.
-for target in STRUDEL:1 STRUDEL:2; do
-    case "$target" in
-        STRUDEL:1) expected='strudel-nvim' ;;
-        STRUDEL:2) expected='...' ;;
-    esac
+# STRUDEL's single window uses OPENCODE's 3-pane geometry, with plain shells only.
+for target in STRUDEL:1; do
+    expected='strudel-nvim'
     actual="$(tmux display-message -p -t "$target" '#{window_name}')"
     if [[ "$actual" == "$expected" ]]; then
         printf 'PASS %s: [%s]\n' "$target" "$actual"
@@ -269,7 +272,13 @@ assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$DEV_CHOSEN"
 assert_session_project "$TMUX_SERVER_PICKER" STRUDEL "$STRUDEL_CHOSEN"
 assert_three_pane_layout "$TMUX_SERVER_PICKER" OPENCODE:1 "$DEV_CHOSEN"
 assert_three_pane_layout "$TMUX_SERVER_PICKER" STRUDEL:1 "$STRUDEL_CHOSEN" plain
-assert_three_pane_layout "$TMUX_SERVER_PICKER" STRUDEL:2 "$STRUDEL_CHOSEN" plain
+strudel_windows="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t STRUDEL | wc -l)"
+if [[ "$strudel_windows" -eq 1 ]]; then
+    printf 'PASS STRUDEL has a single window\n'
+else
+    printf 'FAIL STRUDEL expected 1 window, got %s\n' "$strudel_windows" >&2
+    failures=$((failures + 1))
+fi
 
 # OPENCODE-only startup must still prompt the DEV-scope picker.
 : > "$STUB_DIR/fzf-calls.log"
@@ -306,6 +315,7 @@ else
     printf 'FAIL <prefix>c in DEV did not prompt the picker\n' >&2
     failures=$((failures + 1))
 fi
+sleep 0.4  # allow the new window's shell to set its cwd
 assert_three_pane_layout "$TMUX_SERVER_PICKER" OPENCODE:2 "$DEV_CHOSEN"
 
 # <prefix>c outside DEV must not prompt the picker or create an OPENCODE mirror.

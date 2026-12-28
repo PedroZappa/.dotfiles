@@ -26,13 +26,15 @@ tmux -L jobdone new-window -d -t test -n two \
     "env ZDOTDIR=$ZDOT_DIR TMUX_JOB_DONE_MIN_SECONDS=1 /bin/zsh"
 
 python3 - "$SOCKET_DIR" <<'PY'
-import os, pty, select, signal, subprocess, sys, time
+import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
 
 sock = sys.argv[1]
 env = dict(os.environ, TMUX_TMPDIR=sock, TERM='xterm-256color')
 pid, fd = pty.fork()
 if pid == 0:
     os.execvpe('tmux', ['tmux', '-L', 'jobdone', 'attach', '-t', 'test'], env)
+# A real-width pty is needed so tmux's status bar renders inactive tabs.
+fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 50, 220, 0, 0))
 
 failures = 0
 
@@ -80,7 +82,7 @@ try:
     check('success tab shows ✓', '✓'.encode() in before, 'no ✓ in status line')
 
     # Selecting the window clears the marker and restores normal color.
-    os.write(fd, b'\x1b2')  # Alt-2 (omarchy.conf window binding)
+    sh('select-window', '-t', 'test:2')
     time.sleep(0.6)
     after = drain()
     check('selecting window clears @job_done', job_done(2) == '', f'@job_done={job_done(2)}')
@@ -99,7 +101,7 @@ try:
     check('failure tab renders red', b'\x1b[41m' in failed, 'no red bg in status line')
     check('failure tab shows ✗', '✗'.encode() in failed, 'no ✗ in status line')
 
-    os.write(fd, b'\x1b2')
+    sh('select-window', '-t', 'test:2')
     time.sleep(0.6)
     drain()
     check('selecting failed window clears @job_done', job_done(2) == '', f'@job_done={job_done(2)}')

@@ -39,6 +39,8 @@ _tmux_job_done_precmd() {
   local color=green
   (( exit_status != 0 )) && color=red
   tmux set-option -wq -t "$TMUX_PANE" @job_done "$color"
+  # Redraw attached clients now instead of waiting for status-interval.
+  tmux refresh-client 2>/dev/null || true
 }
 
 autoload -Uz add-zsh-hook

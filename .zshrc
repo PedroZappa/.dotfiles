@@ -17,38 +17,55 @@
  ### Completion ###
  ##################
  
- # Load and initialise completion system
- autoload -Uz compinit
- zstyle ':completion:*' menu select
- zmodload zsh/complist
- compinit -d "$XDG_CACHE_HOME/zsh/.zshcompdump-$ZSH_VERSION"
- _comp_options+=(globdots)
+# Load nvm on demand; .zshenv only sets NVM_DIR so non-interactive shells stay fast.
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  nvm() {
+    unset -f nvm
+    source "$NVM_DIR/nvm.sh"
+    [[ -s "$NVM_DIR/bash_completion" ]] && source "$NVM_DIR/bash_completion"
+    nvm "$@"
+  }
+fi
 
+# Completion setup; compinit runs after zap plugins below.
+autoload -Uz compinit
+zstyle ':completion:*' menu select
+zmodload zsh/complist
+fpath+=("$DOTFILES/completion_zsh" "$HOME/.zfunc" $fpath)
+# Keep zap plugins' .zcompdump/.zsh_history out of $HOME.
+[[ -d "$XDG_CACHE_HOME/zsh" ]] || mkdir -p "$XDG_CACHE_HOME/zsh"
+ZDOTDIR="$XDG_CACHE_HOME/zsh"
 
-fpath+=($HOME/completion_zsh $fpath)
-fpath+=~/.zfunc; autoload -Uz compinit; compinit
+##########################
+### Zap Plugin Manager ###
+##########################
 
-# bun completions
-[ -s "/home/zedro/.bun/_bun" ] && source "/home/zedro/.bun/_bun"
- 
- ##########################
- ### Zap Plugin Manager ###
- ##########################
- 
- [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh" ] && source "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh"
- plug "zsh-users/zsh-autosuggestions"
- plug "zap-zsh/supercharge"
- plug "zsh-users/zsh-syntax-highlighting"
- plug "hlissner/zsh-autopair"
- plug "zsh-users/zsh-history-substring-search"
- plug "MichaelAquilina/zsh-you-should-use"
- plug "zap-zsh/completions"
- plug "zap-zsh/sudo"
- plug "web-search"
- plug "zap-zsh/fzf"
- plug "zap-zsh/web-search"
- plug "jeffreytse/zsh-vi-mode"
- 
+if [[ -f "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh" ]]; then
+  source "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh"
+  plug "zsh-users/zsh-autosuggestions"
+  plug "zap-zsh/supercharge"
+  plug "hlissner/zsh-autopair"
+  plug "zsh-users/zsh-history-substring-search"
+  plug "MichaelAquilina/zsh-you-should-use"
+  plug "zap-zsh/completions"
+  plug "zap-zsh/sudo"
+  plug "zap-zsh/web-search"
+  plug "jeffreytse/zsh-vi-mode"
+  # Must be loaded last to highlight bindings from all other plugins.
+  plug "zsh-users/zsh-syntax-highlighting"
+fi
+
+# Zap's completion plugins call compinit and override history options; finalise
+# here with one cached dump and our XDG history settings (-C skips compaudit).
+compinit -C -d "$XDG_CACHE_HOME/zsh/.zshcompdump-$ZSH_VERSION"
+_comp_options+=(globdots)
+# bun completions (needs compdef from compinit)
+[[ -s "$BUN_INSTALL/_bun" ]] && source "$BUN_INSTALL/_bun"
+HISTFILE="$XDG_CACHE_HOME/zsh/history"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt HIST_IGNORE_SPACE EXTENDED_HISTORY SHARE_HISTORY
+
  #######################
  ### Zedro's Scripts ###
  #######################
@@ -135,7 +152,7 @@ alias ccw='cc -Wall -Wextra -Werror -g'
 # Neovim
 alias v='nvim'
 alias sv='sudo -E nvim'
-alias vc='vim | lolcat'
+alias vc='vim'
 alias nvc='cd $HOME/.config/nvim && nvim'
 alias clear_nvim='rm -rf ~/.local/share/nvim'
  
@@ -217,10 +234,10 @@ alias ghw=ghactions
 alias macgrind='docker run -it -v $PWD:/tmp -w /tmp valgrind:1.0'
 
 # Glow Markdown Renderer
-alias glow=~/bin/glow/glow
+[[ -x "$HOME/bin/glow/glow" ]] && alias glow="$HOME/bin/glow/glow"
 
 # alias obsidian='~/.local/share/AppImage/Obsidian-1.7.7.AppImage --no-sandbox'
-alias ghostty='~/.local/bin/ghostty.AppImage'
+[[ -x "$HOME/.local/bin/ghostty.AppImage" ]] && alias ghostty="$HOME/.local/bin/ghostty.AppImage"
 
 # Audio
 # Send / Read Streams
@@ -230,41 +247,43 @@ alias rstream="~/.dotfiles/scripts/audio/read-stream.sh"
 # Art beybee Art
 alias toolsman="~/.dotfiles/scripts/zsh/toolsman.sh"
  
- #################
- ### Greetings ###
- #################
- 
-# Fast Fetch
-if command -v fastfetch > /dev/null 2>&1; then
-  fastfetch
-fi
-
- greet $HOST
+#################
+### Greetings ###
+#################
 
 # File system Navigation
 # cd || zoxide
-if command -v zoxide > /dev/null 2>&1; then
+if (( $+commands[zoxide] )); then
 	eval "$(zoxide init --cmd cd zsh)"
-	echo "[Running ${GREEN}zoxide${NC}! 📂]"
-else 
-	echo "[Running ${YELLOW}cd${NC}! 📂]"
+	[[ -t 1 ]] && echo "[Running ${GREEN}zoxide${NC}! 📂]"
+else
+	[[ -t 1 ]] && echo "[Running ${YELLOW}cd${NC}! 📂]"
 fi
 # ls || eza
-if command -v eza > /dev/null 2>&1; then
-	echo "[Running ${GREEN}eza${NC}! 📊]"
+if (( $+commands[eza] )); then
+	[[ -t 1 ]] && echo "[Running ${GREEN}eza${NC}! 📊]"
 	alias ls='eza'
 	alias ll='ls -al'
 	alias llx='eza -laZ --total-size'
 	alias llg='eza -laZ --total-size --git --git-repos'
 else
-	echo "[Running ${YELLOW}ls${NC}! ]"
+	[[ -t 1 ]] && echo "[Running ${YELLOW}ls${NC}! ]"
 	alias ll='ls -al --color'
 fi
-# Load Cowsay
-if command -v lolcat > /dev/null 2>&1; then
-	eval "zshcow" | lolcat
-else
-	eval "zshcow"
+
+# Banners are decorations for real terminals only: they slow down and pollute
+# pty-less shells (scp/sftp/CI/embedded terminals). Set DOTFILES_BANNERS=0 to
+# disable even in interactive terminals.
+if [[ -o interactive && -t 1 && ${DOTFILES_BANNERS:-1} != 0 ]]; then
+	if (( $+commands[fastfetch] )); then
+		fastfetch
+	fi
+	greet "$HOST"
+	if (( $+commands[lolcat] )); then
+		zshcow | lolcat
+	else
+		zshcow
+	fi
 fi
  
  # ##########################
@@ -285,38 +304,38 @@ fi
    rm -rf ~/.config/google-chrome/Singleton*
  fi
  
- eval "$(atuin init zsh)"
- 
- # Set up fzf key bindings and fuzzy completion
- # Define a function to run fzf
- fzf-file-widget() {
-   LBUFFER="${LBUFFER}$(fzf)"
-   local ret=$?
-   zle reset-prompt
-   return $ret
- }
- 
- # Create a ZLE widget for the function
- zle -N fzf-file-widget
- 
- # Bind the widget to a key combination (e.g., Ctrl+F)
- bindkey '^F' fzf-file-widget
- 
- source <(fzf --zsh)
- # Set up fzf key bindings and fuzzy completion
- # source /usr/share/doc/fzf/examples/key-bindings.zsh
- # source /usr/share/doc/fzf/examples/completion.zsh
+(( $+commands[atuin] )) && eval "$(atuin init zsh)"
 
-# Load .env
-source ~/.dotfiles/.env
+# Set up fzf key bindings and fuzzy completion (zle needs a real tty)
+if (( $+commands[fzf] )) && [[ -t 0 ]]; then
+  fzf-file-widget() {
+    LBUFFER="${LBUFFER}$(fzf)"
+    local ret=$?
+    zle reset-prompt
+    return $ret
+  }
+  zle -N fzf-file-widget
+  bindkey '^F' fzf-file-widget
+  source <(fzf --zsh)
+fi
+
+# On-demand keychain loader for OBSIDIAN_API_KEY (see README).
+# Secrets are no longer sourced into every shell from .env.
+load-obsidian-key() {
+  [[ -n ${OBSIDIAN_API_KEY:-} ]] && return 0
+  (( $+commands[security] )) || return 1
+  OBSIDIAN_API_KEY=$(security find-generic-password -s obsidian-api-key -w 2>/dev/null) || return 1
+  export OBSIDIAN_API_KEY
+}
 #source ${HOME}/.ghcup/env
 
 # opencode
-export PATH=/home/zedro/.opencode/bin:$PATH
+[[ -d "$HOME/.opencode/bin" ]] && export PATH="$HOME/.opencode/bin:$PATH"
 
 if [[ "$TERM_PROGRAM" == "ghostty" ]]; then
     export TERM=xterm-256color
 fi
 
-# Added by Antigravity CLI installer
-export PATH="/home/zedro/.local/bin:$PATH"
+# Zap plugins prepend paths again; deduplicate once at the end.
+typeset -U path
+export PATH

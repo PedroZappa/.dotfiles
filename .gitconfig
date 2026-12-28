@@ -1,7 +1,8 @@
 [init]
 	defaultBranch = main
-[credential "https://github.com"]
-	helper = 
+# OS-specific credential helper lives in ~/.gitconfig.local (see scripts/setup.sh).
+[include]
+	path = ~/.gitconfig.local
 [user]
 	name = Zedro 
 	email = 45104292+PedroZappa@users.noreply.github.com 
@@ -9,14 +10,18 @@
 	editor = nvim
 [diff]
 	submodule = log
-[credential]
-	helper = cache
 [submodule]
 	recurse = true
 [alias]
 	p = push
-	pf = push --force
+	pf = push --force-with-lease
 	undo = reset --soft HEAD^
 	amend = commit --amend
 [pull]
 	rebase = true
+[fetch]
+	prune = true
+[rebase]
+	autoStash = true
+[status]
+	short = true

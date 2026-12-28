@@ -39,7 +39,21 @@ PY
 )
 [[ -n $pid ]] || exit 0
 
-pane=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^TMUX_PANE=//p' | head -1)
+pane=''
+if [[ -r "/proc/$pid/environ" ]]; then
+  pane=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^TMUX_PANE=//p' | head -1)
+else
+  # macOS has no /proc and ps does not expose other processes' environments.
+  # Walk ancestors of each tmux pane's shell PID instead.
+  while read -r pane_id pane_pid; do
+    ancestor=$pid
+    for (( depth = 0; depth < 16; depth++ )); do
+      [[ $ancestor == "$pane_pid" ]] && { pane=$pane_id; break 2; }
+      ancestor=$(ps -o ppid= -p "$ancestor" 2>/dev/null | tr -d ' ')
+      [[ -z $ancestor || $ancestor == 1 ]] && break
+    done
+  done < <(tmux list-panes -a -F '#{pane_id} #{pane_pid}' 2>/dev/null)
+fi
 [[ -n $pane ]] || exit 0
 tmux display-message -p -t "$pane" '#{pane_id}' >/dev/null 2>&1 || exit 0
 

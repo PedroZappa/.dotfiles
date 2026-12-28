@@ -5,8 +5,12 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ALERT_SCRIPT="$SCRIPT_DIR/opencode-alert.sh"
-SOCKET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/opencode-alert.XXXXXX")"
-FAKE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode/opencode-alert-tmp.XXXXXX")"
+# tmux Unix socket paths are limited to ~104 bytes on macOS; use /tmp so the
+# isolated server path stays short even when TMPDIR is deep (e.g. CI/pty).
+TEST_TMP="/tmp"
+[[ -w "$TEST_TMP" ]] || TEST_TMP="${TMPDIR:-/tmp}"
+SOCKET_DIR="$(mktemp -d "$TEST_TMP/opalert.XXXXXX")"
+FAKE_TMP="$(mktemp -d "$TEST_TMP/opalertdata.XXXXXX")"
 
 cleanup() {
     TMUX_TMPDIR="$SOCKET_DIR" tmux -L opalert kill-server 2>/dev/null || true
@@ -32,8 +36,10 @@ sleep 0.4
 SHELL_PID=$(tmux -L opalert display-message -p -t test:1 '#{pane_pid}')
 PANES_DIR="$FAKE_TMP/opencode-notifier-$(id -u)/clients"
 mkdir -p "$PANES_DIR"
+# BSD date has no %3N, so use python for a millisecond timestamp.
+NOW_MS=$(python3 -c 'import time; print(int(time.time() * 1000))')
 printf '{"pid":%s,"updated":%s,"sessions":["%s"]}\n' \
-    "$SHELL_PID" "$(date +%s%3N)" "$SESSION_ID" > "$PANES_DIR/fake.json"
+    "$SHELL_PID" "$NOW_MS" "$SESSION_ID" > "$PANES_DIR/fake.json"
 
 python3 - "$SOCKET_DIR" "$ALERT_SCRIPT" "$SESSION_ID" <<'PY'
 import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time

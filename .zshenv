@@ -45,13 +45,18 @@ if [[ $USER == "passunca" ]]; then
 	export PATH="$HOME/sgoinfre/passunca/homebrew/bin:$PATH"
 	export PATH="$HOME/sgoinfre/passunca/homebrew/sbin:$PATH"
 	export PATH="$HOME/sgoinfre/rust/build/x86_64-unknown-linux-gnu/stage0/bin:$PATH"
-elif [[ $USER == "zedr0" ]]; then
+elif [[ $USER == "zedr0" && -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
 	eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 elif [[ $USER == "zedro" ]]; then
-	export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
-	export PATH="/home/linuxbrew/.linuxbrew/sbin:$PATH"
-	export PATH="/usr/local/Cellar/neovim/0.10.3/bin:$PATH"
-	export PATH="/usr/local/include/JUCE-8.0.6/modules:$PATH"
+	for dir in \
+		/home/linuxbrew/.linuxbrew/bin \
+		/home/linuxbrew/.linuxbrew/sbin \
+		/usr/local/Cellar/neovim/0.10.3/bin \
+		/usr/local/include/JUCE-8.0.6/modules
+	do
+		[[ -d "$dir" ]] && export PATH="$dir:$PATH"
+	done
+	unset dir
 fi
 export PATH="$PATH:$HOME/go/bin"
 
@@ -98,10 +103,10 @@ export BROWSER="chromium"
 ### zsh History ###
 ###################
 
-export HISTFILE=$XDG_CACHE_HOME/zsh/history
+[[ -d "$XDG_CACHE_HOME/zsh" ]] || mkdir -p "$XDG_CACHE_HOME/zsh"
+export HISTFILE="$XDG_CACHE_HOME/zsh/history"
 export HISTSIZE=10000
 export SAVEHIST=10000
-export HISTCONTROL=ignorespace
 
 ###################
 ### Clean up ~/ ###
@@ -109,13 +114,8 @@ export HISTCONTROL=ignorespace
 
 #export XAUTHORITY="$XDG_RUNTIME_DIR/Xauthority"
 
-########################################
-# Load Version Manager (for Node.js) ###
-########################################
-
+# nvm is loaded lazily from .zshrc so non-interactive zsh processes stay fast.
 export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
 #####################
 # OpenCode Config ###
@@ -124,4 +124,9 @@ export NVM_DIR="$HOME/.nvm"
 # export OPENCODE_MODEL_PROVIDER="ollama"
 # export OPENCODE_BASE_URL="http://localhost:11434/v1"
 # export OPENCODE_MODEL_NAME="deepseek-coder-v2"
+
+# Deduplicate PATH: repeated entries make command lookups (e.g. Neovim's
+# vim.fn.executable) noticeably slower. Keeps first occurrence order.
+typeset -U path
+export PATH
 

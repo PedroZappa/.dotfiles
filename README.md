@@ -28,14 +28,22 @@ git submodule update --init --recursive --progress
 git submodule update --remote --merge
 ``` 
 
-#### Create symlinks to .dotfiles in home directory.
+#### Bootstrap symlinks and OS-local config
 
 ```sh
-~
-ln -s ~/.dotfiles/.gitconfig ~/.gitconfig
-ln -s ~/.dotfiles/.gdbinit ~/.gdbinit
-ln -s ~/.dotfiles/.lnav ~/.lnav
-ln -s ~/.dotfiles/.xsessionrc ~/.xsessionrc
+make install ARGS=--dry-run   # preview
+make install                  # idempotent ln -sfn + ~/.gitconfig.local + zsh cache
+```
+
+`scripts/setup.sh` links the shell, editor, terminal, and OpenCode configs and
+writes `~/.gitconfig.local` with the OS-appropriate credential helper
+(`osxkeychain` on macOS, `cache` on Linux). `~/.zprofile` is intentionally
+machine-local (Homebrew/Rust setup).
+
+#### Run regression checks
+
+```sh
+make check   # runs scripts/*/*.test.sh and git diff --check
 ```
 
 ___
@@ -61,6 +69,13 @@ ___
 ln -s ~/.dotfiles/.zshenv ~/.zshenv
 ln -s ~/.dotfiles/.zshrc ~/.zshrc
 ```
+
+- `.zshenv` stays minimal (env vars only); `nvm` loads lazily on first `nvm` call.
+- Completion dump lives at `$XDG_CACHE_HOME/zsh/.zshcompdump-$ZSH_VERSION`; delete it to rebuild.
+- `fastfetch`/greet/cowsay banners show only in real interactive terminals; set `DOTFILES_BANNERS=0` to disable.
+- Secrets are not sourced globally. `OBSIDIAN_API_KEY` lives in the macOS Keychain
+  (`security add-generic-password -a "$USER" -s obsidian-api-key -w`); run
+  `load-obsidian-key` before tools that need it (e.g. `load-obsidian-key && mcphost`).
 
 #### Setup [zap](https://github.com/zap-zsh/zap) plugin manager
 
@@ -112,8 +127,10 @@ ___
 ## Setup [tmux](https://github.com/tmux/tmux) 
 
 ```sh
-ln -s ~/.dotfiles/.tmux.conf.local ~/.tmux.conf.local
+ln -s ~/.dotfiles/.tmux.conf ~/.tmux.conf
 ```
+
+Omarchy's defaults (`~/.config/tmux/omarchy.conf`) are loaded only when present.
 
 #### Install [`oh-my-tmux`](https://github.com/gpakosz/.tmux)
 
