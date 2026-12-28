@@ -5,6 +5,10 @@
 # Load Colors
 source ~/.dotfiles/scripts/colors.sh
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CHOOSE_PROJECT="$SCRIPT_DIR/choose-project.sh"
+STRUDEL_PROJECTS_ROOT="${REPOS:-$HOME/C0D3/}STRUDEL"
+
 # Workspace Configuration
 # Each workspace has: name, description, creation_function
 declare -A WORKSPACES
@@ -19,15 +23,22 @@ WORKSPACES[opencode]="OpenCode Workspace:create_opencode_session"
 # Default settings
 DEFAULT_WORKSPACES=("rc" "dev" "opencode")
 INTERACTIVE=true
+NON_INTERACTIVE=false
 ATTACH_SESSION="DEV"
 
-# Layout of every window in the OPENCODE session (same as STRUDEL window 2):
-# main opencode pane plus a 2-row bottom strip with cava and a shell.
-# Set as a session-name-conditional global hook so new windows in OPENCODE
-# always get this layout while other sessions keep single-pane windows.
+# Main pane plus a 2-row bottom strip split in half; plain shells in all three.
+# Used for STRUDEL windows, where no commands are launched automatically.
+THREE_PANE_LAYOUT='
+    split-window -v -l 2 -c "#{@project}";
+    split-window -h -t :.2 -c "#{@project}";
+    select-pane -t :.1
+'
+
+# Same geometry for OPENCODE, with opencode in the main pane and cava in the
+# bottom-left pane.
 OPENCODE_WINDOW_LAYOUT='
-    split-window -v -l 2 -c "#{pane_current_path}";
-    split-window -h -t :.2 -c "#{pane_current_path}";
+    split-window -v -l 2 -c "#{@project}";
+    split-window -h -t :.2 -c "#{@project}";
     send-keys -t :.2 "cava" C-m;
     send-keys -t :.1 "opencode -c" C-m;
     select-pane -t :.1
@@ -46,12 +57,14 @@ OPTIONS:
     -w, --workspace LIST    Comma-separated list of workspaces to create
                            Available: ${!WORKSPACES[@]}
     -a, --attach SESSION    Session to attach to after creation (default: DEV)
+    -p, --project PATH      Skip fuzzy pickers and use PATH (DEV, OPENCODE, STRUDEL)
     -n, --non-interactive   Skip interactive mode
     -l, --list             List available workspaces
     
 EXAMPLES:
     $0                                   # Interactive mode
     $0 -w rc,dev,strudel ~/Projects/app  # Create specific workspaces
+    $0 -p ~/C0D3/STRUDEL/strudel-nvim -w strudel
     $0 -n -w dev ~/code                  # Non-interactive, dev only
     $0 --list                            # Show available workspaces
     
@@ -99,8 +112,18 @@ parse_arguments() {
                     exit 1
                 fi
                 ;;
+            -p|--project)
+                if [[ -n ${2:-} && $2 != -* ]]; then
+                    PROJECT_OVERRIDE="$2"
+                    shift 2
+                else
+                    echo "Error: --project requires a value" >&2
+                    exit 1
+                fi
+                ;;
             -n|--non-interactive)
                 INTERACTIVE=false
+                NON_INTERACTIVE=true
                 shift
                 ;;
             -l|--list)
@@ -268,60 +291,81 @@ create_rc_session() {
     fi
 }
 
+# Shared project resolution: -p override > fzf picker > non-interactive default.
+# Prints the absolute project path to stdout; returns 1 when skipped or invalid.
+resolve_project() {
+    local label=$1 root=$2 maxdepth=$3 default_dir=$4
+    local project
+    if [[ -n ${PROJECT_OVERRIDE:-} ]]; then
+        project="$PROJECT_OVERRIDE"
+    elif [[ $NON_INTERACTIVE == true ]]; then
+        project="$default_dir"
+        echo "${YEL}Non-interactive mode: using default $label project $project${D}" >&2
+    else
+        project="$("$CHOOSE_PROJECT" --root "$root" --maxdepth "$maxdepth" --prompt "$label project > ")" || {
+            echo "${YEL}No project selected; skipping $label session${D}"
+            return 1
+        }
+    fi
+
+    if [[ ! -d $project ]]; then
+        echo "${RED}$label project directory not found: $project${D}" >&2
+        return 1
+    fi
+    printf '%s\n' "$project"
+}
+
+# Session-name-conditional hook gives OPENCODE and STRUDEL their 3-pane layouts
+# on every new window; other sessions stay single-pane. Initial windows are
+# laid out explicitly after @project is set (after-new-session fires too early).
+install_layout_hooks() {
+    local hook_cmd="if-shell -F '#{==:#{session_name},OPENCODE}' '$OPENCODE_WINDOW_LAYOUT'; if-shell -F '#{==:#{session_name},STRUDEL}' '$THREE_PANE_LAYOUT'"
+    tmux set-hook -g after-new-window "$hook_cmd"
+}
+
 create_dev_session() {
     echo "${GRN}Creating DEV (Development) session...${D}"
-    
-    # Create DEV session
-    tmux new-session -d -s DEV
-    
-    # Create Working Project window
-    tmux rename-window -t DEV:1 "$PROJECT_NAME"
-    tmux send-keys -t DEV:1 "cd '$DEV_DIR'" C-m
-    
-    # Create Aux window
-    tmux new-window -t DEV:2 -n '...'
+
+    local project="${DEV_PROJECT:-}"
+    if [[ ! -d $project ]]; then
+        echo "${RED}DEV project directory not found: $project${D}" >&2
+        return 1
+    fi
+
+    # -c sets each pane's cwd from birth; @project lets future hooks reuse it.
+    tmux new-session -d -s DEV -c "$project"
+    tmux set-option -t DEV @project "$project"
+
+    tmux rename-window -t DEV:1 "$(basename "$project")"
+    tmux new-window -t DEV:2 -n '...' -c "$project"
 }
 
 create_strudel_session() {
     echo "${GRN}Creating Strudel (Audio Programming) session...${D}"
-    
-    STRUDEL_ZEDRO_PATH="$HOME/C0D3/AUDIO/strudel.zedro"
-    STRUDEL_NVIM_PLUGIN="$HOME/C0D3/STRUDEL/strdl-nvim"
-    
-    # Create Strudel session
-    tmux new-session -d -s STRUDEL
-    
-    # Main Strudel development window
-    tmux rename-window -t STRUDEL:1 "$(basename "$STRUDEL_ZEDRO_PATH")"
-    if [[ -d "$STRUDEL_ZEDRO_PATH" ]]; then
-        tmux send-keys -t STRUDEL:1 "cd '$STRUDEL_ZEDRO_PATH'" C-m
-    else
-        tmux send-keys -t STRUDEL:1 "cd '$DEV_DIR'" C-m
-    fi
-    tmux send-keys -t STRUDEL:1 'clear' C-m
-    
-    # Neovim plugin development window
-    tmux new-window -t STRUDEL:2 -n "$(basename "$STRUDEL_NVIM_PLUGIN")"
-    if [[ -d "$STRUDEL_NVIM_PLUGIN" ]]; then
-        tmux send-keys -t STRUDEL:2 "cd '$STRUDEL_NVIM_PLUGIN'" C-m
-    else
-        tmux send-keys -t STRUDEL:2 "cd '$DEV_DIR'" C-m
-    fi
-    tmux send-keys -t STRUDEL:2 'clear' C-m
+
+    local project
+    project="$(resolve_project STRUDEL "$STRUDEL_PROJECTS_ROOT" 1 "$STRUDEL_PROJECTS_ROOT/strudel.zedro")" || return 1
+
+    tmux new-session -d -s STRUDEL -c "$project"
+    tmux set-option -t STRUDEL @project "$project"
+
+    tmux split-window -v -l 2 -c "$project" -t STRUDEL:1
+    tmux split-window -h -c "$project" -t STRUDEL:1.2
+    tmux select-pane -t STRUDEL:1.1
+    tmux rename-window -t STRUDEL:1 "$(basename "$project")"
+    tmux new-window -t STRUDEL:2 -n '...' -c "$project"
 }
 
 create_opencode_session() {
     echo "${GRN}Creating OPENCODE (OpenCode) session...${D}"
 
-    local dir="${FULL_DEV_DIR:-$DEV_DIR}"
+    local dir="${DEV_PROJECT:-}"
+    if [[ ! -d $dir ]]; then
+        echo "${RED}OPENCODE project directory not found: $dir${D}" >&2
+        return 1
+    fi
     tmux new-session -d -s OPENCODE -c "$dir"
-
-    # after-new-session covers the first window of a future OPENCODE session;
-    # after-new-window covers every window created in OPENCODE from now on.
-    # Both check the session name so other sessions keep single-pane windows.
-    local hook_cmd="if-shell -F '#{==:#{session_name},OPENCODE}' '$OPENCODE_WINDOW_LAYOUT'"
-    tmux set-hook -g after-new-session "$hook_cmd"
-    tmux set-hook -g after-new-window "$hook_cmd"
+    tmux set-option -t OPENCODE @project "$dir"
 
     # Replace the initial blank window so it gets the hook layout as well.
     tmux new-window -t OPENCODE -n 'opencode' -c "$dir"
@@ -361,14 +405,13 @@ main() {
         DEV_DIR=$HOME
     fi
     
-    # Handle zoxide/directory resolution. zoxide can fail or match nothing,
-    # so fall back to DEV_DIR; otherwise the DEV window gets an empty name.
+    # Handle zoxide/directory resolution; used as the non-interactive default
+    # project for DEV and OPENCODE.
     FULL_DEV_DIR="$DEV_DIR"
     if command -v zoxide &> /dev/null; then
         FULL_DEV_DIR=$(zoxide query "$DEV_DIR" 2>/dev/null || printf '%s' "$DEV_DIR")
     fi
     [[ -n $FULL_DEV_DIR ]] || FULL_DEV_DIR="$DEV_DIR"
-    PROJECT_NAME=$(basename "$FULL_DEV_DIR")
     
     # Interactive or non-interactive selection
     if [[ $INTERACTIVE == true && ${#SELECTED_WORKSPACES[@]} -eq 0 ]]; then
@@ -381,7 +424,29 @@ main() {
     echo
     echo "${YEL}Creating selected workspaces:${D} ${SELECTED_WORKSPACES[*]}"
     echo
-    
+
+    # DEV and OPENCODE share one project pick across all of C0D3, even when
+    # only one of the two workspaces was requested.
+    DEV_PROJECT=""
+    local needs_dev_project=false
+    for workspace in "${SELECTED_WORKSPACES[@]}"; do
+        if [[ $workspace == dev || $workspace == opencode ]]; then
+            needs_dev_project=true
+            break
+        fi
+    done
+    if [[ $needs_dev_project == true ]]; then
+        DEV_PROJECT="$(resolve_project 'DEV/OPENCODE' "${REPOS:-$HOME/C0D3/}" 2 "$FULL_DEV_DIR")" || {
+            DEV_PROJECT=""
+            echo "${YEL}Skipping DEV and OPENCODE sessions${D}"
+        }
+    fi
+
+    # tmux needs a running server before global hooks can be installed.
+    BOOT_SESSION="_ZMUX_BOOT_$$"
+    tmux new-session -d -s "$BOOT_SESSION"
+    install_layout_hooks
+
     # Create selected workspaces
     for workspace in "${SELECTED_WORKSPACES[@]}"; do
         if [[ -n ${WORKSPACES[$workspace]:-} ]]; then
@@ -396,6 +461,8 @@ main() {
         fi
     done
     
+    tmux kill-session -t "$BOOT_SESSION" 2>/dev/null || true
+
     echo
     echo "${GRN}All selected workspaces created successfully!${D}"
     echo

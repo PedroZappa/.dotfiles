@@ -1,23 +1,40 @@
 #!/usr/bin/env bash
-# Regression checks for window naming and the OPENCODE window layout in
-# zmux-init.sh. Runs the real script against isolated tmux servers so the
-# user's sessions are untouched.
+# Regression checks for DEV/STRUDEL/OPENCODE project pickers, 3-pane layouts,
+# and the DEV <prefix>c mirror binding in zmux-init.sh. Runs the real script
+# against isolated named tmux servers so the user's sessions are untouched.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INIT_SCRIPT="$SCRIPT_DIR/zmux-init.sh"
+TMUX_CONF="$HOME/.dotfiles/.tmux.conf"
 SOCKET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/zmux-test.XXXXXX")"
-DEFAULT_SOCKET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/zmux-default.XXXXXX")"
+
+# macOS tmux ignores TMUX_TMPDIR, so isolate via named sockets (-L) encoded in
+# TMUX. Each test phase gets its own server; the user's sessions are untouched.
+SOCKET_BASE="${TMUX:-}"
+SOCKET_BASE="${SOCKET_BASE%/*}"
+[[ $SOCKET_BASE == */tmux-* ]] || SOCKET_BASE="/private/tmp/tmux-$(id -u)"
+TMUX_SERVER="zmux-test-$$"
+TMUX_SERVER_DEFAULT="zmux-default-$$"
+TMUX_SERVER_PICKER="zmux-picker-$$"
+TMUX_SERVER_OPENCODE="zmux-opencode-$$"
+with_server() {
+    local server=$1
+    shift
+    TMUX="$SOCKET_BASE/$server,0,0" "$@"
+}
 
 cleanup() {
-    TMUX_TMPDIR="$SOCKET_DIR" tmux kill-server 2>/dev/null || true
-    TMUX_TMPDIR="$DEFAULT_SOCKET_DIR" tmux kill-server 2>/dev/null || true
-    rm -rf "$SOCKET_DIR" "$DEFAULT_SOCKET_DIR"
+    unset TMUX
+    for server in "$TMUX_SERVER" "$TMUX_SERVER_DEFAULT" "$TMUX_SERVER_PICKER" "$TMUX_SERVER_OPENCODE"; do
+        tmux -L "$server" kill-server 2>/dev/null || true
+    done
+    rm -rf "$SOCKET_DIR"
 }
 trap cleanup EXIT
 
-export TMUX_TMPDIR="$SOCKET_DIR"
-unset TMUX
+export TMUX="$SOCKET_BASE/$TMUX_SERVER,0,0"
+unset TMUX_PANE
 
 # Stub opencode/cava so the hook commands can be observed without starting
 # the real apps.
@@ -28,48 +45,16 @@ for app in opencode cava; do
     chmod +x "$STUB_DIR/$app"
 done
 export PATH="$STUB_DIR:$PATH"
-
-bash "$INIT_SCRIPT" -n -w dev,strudel,opencode -a NONEXISTENT >/dev/null 2>&1
+# tmux hooks resolve commands from the server's global PATH, not the client's.
+tmux new-session -d -s _ZMUX_TEST_BOOT
+tmux set-environment -g PATH "$STUB_DIR:$PATH"
 
 failures=0
 
-# DEV:1 used to be empty when zoxide could not resolve DEV_DIR.
-dev_name="$(tmux display-message -p -t DEV:1 '#{window_name}')"
-if [[ -n "$dev_name" ]]; then
-    printf 'PASS DEV:1 has a name: [%s]\n' "$dev_name"
-else
-    printf 'FAIL DEV:1 has an empty window name\n' >&2
-    failures=$((failures + 1))
-fi
-
-# Strudel windows used to be named with the literal text ${WINDOW_NAME}.
-for target in STRUDEL:1 STRUDEL:2; do
-    case "$target" in
-        STRUDEL:1) expected='strudel.zedro' ;;
-        STRUDEL:2) expected='strdl-nvim' ;;
-    esac
-    actual="$(tmux display-message -p -t "$target" '#{window_name}')"
-    if [[ "$actual" == "$expected" ]]; then
-        printf 'PASS %s: [%s]\n' "$target" "$actual"
-    else
-        printf 'FAIL %s: expected [%s], got [%s]\n' "$target" "$expected" "$actual" >&2
-        failures=$((failures + 1))
-    fi
-done
-
-# opencode must be part of DEFAULT_WORKSPACES.
-TMUX_TMPDIR="$DEFAULT_SOCKET_DIR" bash "$INIT_SCRIPT" -n -a NONEXISTENT >/dev/null 2>&1
-if TMUX_TMPDIR="$DEFAULT_SOCKET_DIR" tmux has-session -t OPENCODE 2>/dev/null; then
-    printf 'PASS default workspaces include opencode\n'
-else
-    printf 'FAIL default workspaces do not include opencode\n' >&2
-    failures=$((failures + 1))
-fi
-
-assert_opencode_layout() {
-    local target=$1 expected_cwd=$2
+assert_three_pane_layout() {
+    local server=$1 target=$2 expected_cwd=$3 plain=${4:-false}
     local -a lines
-    mapfile -t lines < <(tmux list-panes -t "$target" -F '#{pane_index} #{pane_width} #{pane_height} #{pane_top} #{pane_current_path}')
+    mapfile -t lines < <(with_server "$server" tmux list-panes -t "$target" -F '#{pane_index} #{pane_width} #{pane_height} #{pane_top} #{pane_current_path}')
 
     local ok=true
     if [[ ${#lines[@]} -ne 3 ]]; then
@@ -88,10 +73,29 @@ assert_opencode_layout() {
         [[ $main_cwd == "$expected_cwd" && $left_cwd == "$expected_cwd" && $right_cwd == "$expected_cwd" ]] || ok=false
     fi
 
+    if [[ $ok == true && $plain == true ]]; then
+        local cmds
+        cmds="$(with_server "$server" tmux list-panes -t "$target" -F '#{pane_current_command}' | sort -u)"
+        [[ $cmds == zsh ]] || ok=false
+    fi
+
     if [[ $ok == true ]]; then
-        printf 'PASS %s: 3-pane opencode layout\n' "$target"
+        printf 'PASS %s %s: 3-pane layout in [%s]%s\n' "$server" "$target" "$expected_cwd" "$([[ $plain == true ]] && echo ', plain shells')"
     else
-        printf 'FAIL %s: expected 3-pane opencode layout, got:\n%s\n' "$target" "${lines[*]}" >&2
+        printf 'FAIL %s %s: expected 3-pane layout in [%s], got:\n%s\n' \
+            "$server" "$target" "$expected_cwd" "${lines[*]}" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+assert_session_project() {
+    local server=$1 session=$2 expected=$3
+    local stored
+    stored="$(with_server "$server" tmux show-options -v -t "$session" @project 2>/dev/null || true)"
+    if [[ "$stored" == "$expected" ]]; then
+        printf 'PASS %s %s @project is set\n' "$server" "$session"
+    else
+        printf 'FAIL %s %s @project expected [%s], got [%s]\n' "$server" "$session" "$expected" "$stored" >&2
         failures=$((failures + 1))
     fi
 }
@@ -105,12 +109,57 @@ wait_for_command() {
     return 1
 }
 
-# Initial OPENCODE window and a newly created window both get the layout.
-assert_opencode_layout OPENCODE:1 "$HOME"
-tmux new-window -t OPENCODE -c "$HOME"
-assert_opencode_layout OPENCODE:2 "$HOME"
+# ---------------------------------------------------------------------------
+# 1. Non-interactive run with -p override: shared DEV/OPENCODE dir + STRUDEL.
+# ---------------------------------------------------------------------------
+CHOSEN_PROJECT="$HOME/C0D3/STRUDEL/strudel-nvim"
+bash "$INIT_SCRIPT" -n -p "$CHOSEN_PROJECT" -w dev,strudel,opencode -a NONEXISTENT >/dev/null 2>&1
+tmux kill-session -t _ZMUX_TEST_BOOT 2>/dev/null || true
 
-# Main pane runs opencode, bottom-left runs cava, bottom-right is a shell.
+dev_name="$(tmux display-message -p -t DEV:1 '#{window_name}')"
+if [[ "$dev_name" == 'strudel-nvim' ]]; then
+    printf 'PASS DEV:1 has a name: [%s]\n' "$dev_name"
+else
+    printf 'FAIL DEV:1 expected [strudel-nvim], got [%s]\n' "$dev_name" >&2
+    failures=$((failures + 1))
+fi
+
+for session in DEV OPENCODE STRUDEL; do
+    assert_session_project "$TMUX_SERVER" "$session" "$CHOSEN_PROJECT"
+done
+
+for target in DEV:1 DEV:2; do
+    pane_dirs="$(tmux list-panes -t "$target" -F '#{pane_current_path}' | sort -u)"
+    if [[ "$pane_dirs" == "$CHOSEN_PROJECT" ]]; then
+        printf 'PASS %s panes all in chosen project\n' "$target"
+    else
+        printf 'FAIL %s panes expected [%s], got [%s]\n' "$target" "$CHOSEN_PROJECT" "$pane_dirs" >&2
+        failures=$((failures + 1))
+    fi
+done
+
+# STRUDEL windows use OPENCODE's 3-pane geometry, with plain shells only.
+for target in STRUDEL:1 STRUDEL:2; do
+    case "$target" in
+        STRUDEL:1) expected='strudel-nvim' ;;
+        STRUDEL:2) expected='...' ;;
+    esac
+    actual="$(tmux display-message -p -t "$target" '#{window_name}')"
+    if [[ "$actual" == "$expected" ]]; then
+        printf 'PASS %s: [%s]\n' "$target" "$actual"
+    else
+        printf 'FAIL %s: expected [%s], got [%s]\n' "$target" "$expected" "$actual" >&2
+        failures=$((failures + 1))
+    fi
+    assert_three_pane_layout "$TMUX_SERVER" "$target" "$CHOSEN_PROJECT" plain
+done
+tmux new-window -t STRUDEL:3 -c "$CHOSEN_PROJECT"
+assert_three_pane_layout "$TMUX_SERVER" STRUDEL:3 "$CHOSEN_PROJECT" plain
+
+# OPENCODE keeps its existing layout, including opencode + cava commands.
+assert_three_pane_layout "$TMUX_SERVER" OPENCODE:1 "$CHOSEN_PROJECT"
+tmux new-window -t OPENCODE -c "$CHOSEN_PROJECT"
+assert_three_pane_layout "$TMUX_SERVER" OPENCODE:2 "$CHOSEN_PROJECT"
 if wait_for_command OPENCODE:1.1 sleep && wait_for_command OPENCODE:1.2 sleep \
     && [[ "$(tmux display-message -p -t OPENCODE:1.3 '#{pane_current_command}')" == zsh ]]; then
     printf 'PASS OPENCODE:1 runs opencode + cava + shell\n'
@@ -120,13 +169,155 @@ else
     failures=$((failures + 1))
 fi
 
-# Other sessions keep normal single-pane windows.
+# DEV keeps normal single-pane windows.
 tmux new-window -t DEV -c "$HOME"
-dev_panes="$(tmux list-panes -t DEV:2 -F '#{pane_index}' | wc -l)"
+dev_panes="$(tmux list-panes -t DEV:3 -F '#{pane_index}' | wc -l)"
 if [[ $dev_panes -eq 1 ]]; then
-    printf 'PASS DEV:2 has a single pane\n'
+    printf 'PASS DEV:3 has a single pane\n'
 else
-    printf 'FAIL DEV:2 expected 1 pane, got %s\n' "$dev_panes" >&2
+    printf 'FAIL DEV:3 expected 1 pane, got %s\n' "$dev_panes" >&2
+    failures=$((failures + 1))
+fi
+
+# Default workspaces still include opencode.
+with_server "$TMUX_SERVER_DEFAULT" bash "$INIT_SCRIPT" -n -a NONEXISTENT >/dev/null 2>&1
+if with_server "$TMUX_SERVER_DEFAULT" tmux has-session -t OPENCODE 2>/dev/null; then
+    printf 'PASS default workspaces include opencode\n'
+else
+    printf 'FAIL default workspaces do not include opencode\n' >&2
+    failures=$((failures + 1))
+fi
+
+# ---------------------------------------------------------------------------
+# 2. Interactive pickers: stub fzf to choose repos deterministically under a
+#    PTY, and verify scopes and invocation counts.
+# ---------------------------------------------------------------------------
+cat > "$STUB_DIR/fzf" << 'EOF'
+#!/usr/bin/env bash
+stub_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+prompt=""
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --prompt=*) prompt="${1#--prompt=}"; shift ;;
+        *) shift ;;
+    esac
+done
+if [[ $prompt == STRUDEL* ]]; then
+    echo strudel >> "$stub_dir/fzf-calls.log"
+    candidates="$stub_dir/candidates-strudel.txt"
+    wanted="strudel.zedro"
+else
+    echo dev >> "$stub_dir/fzf-calls.log"
+    candidates="$stub_dir/candidates-dev.txt"
+    wanted="42/009_minishell"
+fi
+tee "$candidates" | while IFS=$'\t' read -r name path; do
+    if [[ $name == "$wanted" ]]; then
+        printf '%s\t%s\n' "$name" "$path"
+    fi
+done
+EOF
+chmod +x "$STUB_DIR/fzf"
+
+# macOS script(1) strips TMUX from its child environment, so re-inject it with
+# env inside the PTY to keep the picker run on its isolated server.
+script -q /dev/null env "TMUX=$SOCKET_BASE/$TMUX_SERVER_PICKER,0,0" \
+    bash "$INIT_SCRIPT" -w dev,strudel,opencode -a NONEXISTENT >/dev/null 2>&1
+
+assert_picker_scope() {
+    local file=$1 min_count=$2 allowed_root=$3 require_outside=$4
+    local count=0 bad_git=0 outside=0 outside_strudel=0
+    if [[ -s $file ]]; then
+        while IFS=$'\t' read -r _ path; do
+            [[ -e $path/.git ]] || bad_git=$((bad_git + 1))
+            [[ $path == "$allowed_root"* ]] || outside=$((outside + 1))
+            [[ $path == "$HOME/C0D3/STRUDEL/"* ]] || outside_strudel=$((outside_strudel + 1))
+            count=$((count + 1))
+        done < "$file"
+    fi
+    local label
+    label="$(basename "$file")"
+    local scope_ok=true
+    if [[ $require_outside == true && $outside_strudel -eq 0 ]]; then
+        scope_ok=false
+    fi
+    if [[ $count -ge $min_count && $bad_git -eq 0 && $outside -eq 0 && $scope_ok == true ]]; then
+        printf 'PASS %s offered %s git repos in scope\n' "$label" "$count"
+    else
+        printf 'FAIL %s offered %s repos, %s non-repos, %s outside root\n' \
+            "$label" "$count" "$bad_git" "$outside" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+assert_picker_scope "$STUB_DIR/candidates-dev.txt" 60 "$HOME/C0D3/" true
+assert_picker_scope "$STUB_DIR/candidates-strudel.txt" 8 "$HOME/C0D3/STRUDEL/" false
+
+dev_calls="$(grep -c '^dev$' "$STUB_DIR/fzf-calls.log" || true)"
+strudel_calls="$(grep -c '^strudel$' "$STUB_DIR/fzf-calls.log" || true)"
+if [[ $dev_calls -eq 1 && $strudel_calls -eq 1 ]]; then
+    printf 'PASS shared DEV/OPENCODE pick prompted once, STRUDEL once\n'
+else
+    printf 'FAIL expected 1 dev + 1 strudel picker call, got %s + %s\n' "$dev_calls" "$strudel_calls" >&2
+    failures=$((failures + 1))
+fi
+
+DEV_CHOSEN="$HOME/C0D3/42/009_minishell"
+STRUDEL_CHOSEN="$HOME/C0D3/STRUDEL/strudel.zedro"
+assert_session_project "$TMUX_SERVER_PICKER" DEV "$DEV_CHOSEN"
+assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$DEV_CHOSEN"
+assert_session_project "$TMUX_SERVER_PICKER" STRUDEL "$STRUDEL_CHOSEN"
+assert_three_pane_layout "$TMUX_SERVER_PICKER" OPENCODE:1 "$DEV_CHOSEN"
+assert_three_pane_layout "$TMUX_SERVER_PICKER" STRUDEL:1 "$STRUDEL_CHOSEN" plain
+assert_three_pane_layout "$TMUX_SERVER_PICKER" STRUDEL:2 "$STRUDEL_CHOSEN" plain
+
+# OPENCODE-only startup must still prompt the DEV-scope picker.
+: > "$STUB_DIR/fzf-calls.log"
+script -q /dev/null env "TMUX=$SOCKET_BASE/$TMUX_SERVER_OPENCODE,0,0" \
+    bash "$INIT_SCRIPT" -w opencode -a NONEXISTENT >/dev/null 2>&1
+if [[ "$(grep -c '^dev$' "$STUB_DIR/fzf-calls.log" || true)" -eq 1 ]]; then
+    printf 'PASS opencode-only startup prompted the picker\n'
+else
+    printf 'FAIL opencode-only startup did not prompt the picker\n' >&2
+    failures=$((failures + 1))
+fi
+assert_session_project "$TMUX_SERVER_OPENCODE" OPENCODE "$DEV_CHOSEN"
+assert_three_pane_layout "$TMUX_SERVER_OPENCODE" OPENCODE:1 "$DEV_CHOSEN"
+
+# ---------------------------------------------------------------------------
+# 3. DEV-only <prefix>c binding: fuzzy pick + mirrored OPENCODE 3-pane window.
+# ---------------------------------------------------------------------------
+eval "with_server \"$TMUX_SERVER_PICKER\" tmux $(grep '^bind c ' "$TMUX_CONF")"
+with_server "$TMUX_SERVER_PICKER" tmux set-environment -g PATH "$STUB_DIR:$PATH"
+: > "$STUB_DIR/fzf-calls.log"
+( printf '\002c'; sleep 2; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+    timeout 8 script -q /dev/null tmux attach-session -t DEV >/dev/null 2>&1 || true
+
+dev_windows="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#W')"
+if [[ $dev_windows == *009_minishell* ]]; then
+    printf 'PASS <prefix>c in DEV opened chosen project window\n'
+else
+    printf 'FAIL <prefix>c in DEV did not open chosen project window: [%s]\n' "$dev_windows" >&2
+    failures=$((failures + 1))
+fi
+if [[ "$(grep -c '^dev$' "$STUB_DIR/fzf-calls.log" || true)" -eq 1 ]]; then
+    printf 'PASS <prefix>c in DEV prompted the picker\n'
+else
+    printf 'FAIL <prefix>c in DEV did not prompt the picker\n' >&2
+    failures=$((failures + 1))
+fi
+assert_three_pane_layout "$TMUX_SERVER_PICKER" OPENCODE:2 "$DEV_CHOSEN"
+
+# <prefix>c outside DEV must not prompt the picker or create an OPENCODE mirror.
+: > "$STUB_DIR/fzf-calls.log"
+opencode_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
+( printf '\002c'; sleep 1; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+    timeout 5 script -q /dev/null tmux attach-session -t STRUDEL >/dev/null 2>&1 || true
+opencode_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
+if [[ $((opencode_after - opencode_before)) -eq 0 && ! -s "$STUB_DIR/fzf-calls.log" ]]; then
+    printf 'PASS <prefix>c outside DEV has no picker and no mirror\n'
+else
+    printf 'FAIL <prefix>c outside DEV changed OPENCODE windows or prompted\n' >&2
     failures=$((failures + 1))
 fi
 
