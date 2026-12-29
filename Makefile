@@ -5,7 +5,7 @@ ARGS ?=
 NVIM ?= nvim
 BENCH_FILE ?= $(HOME)/.cache/nvim-bench.log
 
-.PHONY: help test check check-secrets nvim-bench install
+.PHONY: help test check check-secrets memory-sync nvim-bench install
 
 ##@ Help
 help: ## Show available targets
@@ -21,6 +21,9 @@ check: test check-secrets ## Run all checks
 
 check-secrets: ## Verify OpenCode credential hygiene and private memory split
 	@./scripts/opencode/security-check.sh
+
+memory-sync: ## Sync the private agent-memory repository with origin/main
+	@./scripts/opencode/memory-sync.sh
 
 nvim-bench: ## Profile Neovim startup on a real Lua buffer
 	@mkdir -p "$(dir $(BENCH_FILE))"

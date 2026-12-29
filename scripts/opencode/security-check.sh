@@ -22,7 +22,11 @@ for f in "$CONFIG_HOME/service.json" "$DATA_HOME/auth.json" "$DATA_HOME/opencode
     fail "local credential is a symlink: $f"
     continue
   fi
-  mode="$(stat -c '%a' "$f")"
+  if [[ "$(uname -s)" == Darwin ]]; then
+    mode="$(stat -f '%Lp' "$f")"
+  else
+    mode="$(stat -c '%a' "$f")"
+  fi
   if (( (8#$mode & 077) != 0 )); then
     fail "local credential is group/world accessible ($mode): $f"
   fi
@@ -42,7 +46,11 @@ fi
 
 # 3. No inline credentials in public OpenCode config, agents, commands, skills.
 credential_pattern='oc_sk_[A-Za-z0-9]|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16}|"password"[[:space:]]*:|Bearer[[:space:]]+[A-Za-z0-9._-]{16,}'
-bad="$(git -C "$REPO" ls-files opencode | grep -v '^opencode/memory$' | xargs -r grep -nE "$credential_pattern" || true)"
+files="$(git -C "$REPO" ls-files opencode | grep -v '^opencode/memory$' || true)"
+bad=""
+if [[ -n "$files" ]]; then
+  bad="$(printf '%s\n' "$files" | xargs grep -nE "$credential_pattern" || true)"
+fi
 if [[ -n "$bad" ]]; then
   fail "possible credential in public opencode files: $bad"
 else

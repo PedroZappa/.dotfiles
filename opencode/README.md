@@ -96,19 +96,30 @@ pointer is public; its contents are private.
   unattended consolidation here; other machines keep `experimental.home_memory`
   off and register a `files` reference to the synced directory instead, so they
   read and write memory on demand without burning Go quota on maintenance runs.
-- Syncthing on Home Assistant (over Tailscale) shares only `files/` and `skills/`
-  as content, with `.git*` excluded. Git commits and pushes happen only on this
-  machine, so the submodule history stays conflict-free. After Syncthing delivers
-  changes, publish them with
-  `git -C opencode/memory add -A && git -C opencode/memory commit -m "memory: sync" && git -C opencode/memory push`.
+- Both machines sync the private repo directly through Git via
+  `make memory-sync` (`scripts/opencode/memory-sync.sh`): pull `--rebase
+  --autostash`, commit local memory changes, push to `origin/main`. A systemd
+  user timer (Linux) or LaunchAgent (macOS) runs it every 5 minutes. No
+  Syncthing, HA add-on, or `.git*` sync exclusion is needed.
 - Agent-written skills from `home_memory` target `~/.config/opencode/skills`,
   currently symlinked to the public `~/.dotfiles/opencode/skills`. Repoint that
   symlink to `opencode/memory/skills` and load the public skills via the `skills`
   array if those skills must also stay private.
 
-Bootstrap on another machine: `git submodule update --init opencode/memory`,
-then symlink `~/.local/share/opencode/files` to `opencode/memory/files` (or let
-`scripts/arch/sym.sh` do it).
+Bootstrap on another machine (Linux or macOS):
+
+1. `git submodule update --init opencode/memory`
+2. `git -C opencode/memory checkout main` — submodule init leaves HEAD detached;
+   the sync script switches to `main` automatically when the tree is clean.
+3. Symlink `~/.local/share/opencode/files` to `opencode/memory/files` (or let
+   `scripts/arch/sym.sh` do it).
+4. On the consumer machine, keep `experimental.home_memory` off and add a
+   `references.files` entry pointing at `~/.local/share/opencode/files` in
+   `~/.config/opencode/opencode.json`. Note that `scripts/setup.sh` symlinks
+   `opencode.json` from dotfiles, so write the consumer config as a direct file
+   after running setup on that machine.
+5. Run `scripts/setup.sh` to install the pre-commit hook and the periodic sync
+   timer (`systemctl --user` on Linux, `~/Library/LaunchAgents` on macOS).
 
 ## Security split
 

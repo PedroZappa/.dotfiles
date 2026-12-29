@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically sync private OpenCode agent-memory repository
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=opencode-memory-sync.service
+
+[Install]
+WantedBy=timers.target

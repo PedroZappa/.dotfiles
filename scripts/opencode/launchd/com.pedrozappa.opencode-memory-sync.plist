@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.pedrozappa.opencode-memory-sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__HOME__/.dotfiles/scripts/opencode/memory-sync.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__HOME__/.dotfiles</string>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>RunAtLoad</key>
+  <true/>
+</dict>
+</plist>

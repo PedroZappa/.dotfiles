@@ -72,4 +72,32 @@ fi
 HOOK_PATH="$(git -C "$DOTFILES" rev-parse --absolute-git-dir)/hooks/pre-commit"
 run ln -sfn "$DOTFILES/scripts/opencode/pre-commit" "$HOOK_PATH"
 
+# Periodic sync of the private agent-memory repository.
+case "$(uname -s)" in
+  Linux)
+    if command -v systemctl >/dev/null; then
+      UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+      run mkdir -p "$UNIT_DIR"
+      run ln -sfn "$DOTFILES/scripts/opencode/systemd/opencode-memory-sync.service" "$UNIT_DIR/opencode-memory-sync.service"
+      run ln -sfn "$DOTFILES/scripts/opencode/systemd/opencode-memory-sync.timer" "$UNIT_DIR/opencode-memory-sync.timer"
+      if (( ! DRY_RUN )) && systemctl --user list-timers >/dev/null 2>&1; then
+        systemctl --user daemon-reload
+        systemctl --user enable --now opencode-memory-sync.timer >/dev/null
+      fi
+    fi
+    ;;
+  Darwin)
+    AGENT_DIR="$HOME/Library/LaunchAgents"
+    PLIST="$AGENT_DIR/com.pedrozappa.opencode-memory-sync.plist"
+    run mkdir -p "$AGENT_DIR"
+    if (( DRY_RUN )); then
+      printf '+ render %s\n' "$PLIST"
+    else
+      sed "s|__HOME__|$HOME|g" "$DOTFILES/scripts/opencode/launchd/com.pedrozappa.opencode-memory-sync.plist" > "$PLIST"
+      launchctl unload "$PLIST" 2>/dev/null || true
+      launchctl load "$PLIST"
+    fi
+    ;;
+esac
+
 printf 'dotfiles: setup complete\n'
