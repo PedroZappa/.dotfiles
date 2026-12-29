@@ -337,7 +337,6 @@ create_dev_session() {
     tmux set-option -t DEV @project "$project"
 
     tmux rename-window -t DEV:1 "$(basename "$project")"
-    tmux new-window -t DEV:2 -n '...' -c "$project"
 }
 
 create_strudel_session() {
