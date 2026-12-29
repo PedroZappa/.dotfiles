@@ -77,7 +77,17 @@ HOOK_PATH="$(git -C "$DOTFILES" rev-parse --absolute-git-dir)/hooks/pre-commit"
 run ln -sfn "$DOTFILES/scripts/opencode/pre-commit" "$HOOK_PATH"
 if [[ -e "$DOTFILES/opencode/memory/.git" ]]; then
   MEM_HOOK_PATH="$(git -C "$DOTFILES/opencode/memory" rev-parse --absolute-git-dir)/hooks/pre-commit"
-  run ln -sfn "$DOTFILES/scripts/opencode/memory-pre-commit" "$MEM_HOOK_PATH"
+  if (( DRY_RUN )); then
+    printf '+ render %s\n' "$MEM_HOOK_PATH"
+  else
+    root_esc="${DOTFILES//\\/\\\\}"
+    root_esc="${root_esc//&/\\&}"
+    root_esc="${root_esc//|/\\|}"
+    hook_tmp="$(mktemp "${TMPDIR:-/tmp}/opencode-memhook.XXXXXX")"
+    (umask 077; sed "s|__DOTFILES__|$root_esc|g" "$DOTFILES/scripts/opencode/memory-pre-commit" > "$hook_tmp")
+    chmod 700 "$hook_tmp"
+    mv -f "$hook_tmp" "$MEM_HOOK_PATH"
+  fi
 fi
 
 # Periodic sync of the private agent-memory repository.

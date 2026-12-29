@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Git pre-commit hook for the private agent-memory repository.
+# Git pre-commit hook template for the private agent-memory repository.
+# __DOTFILES__ is expanded by scripts/setup.sh when installing the hook.
 set -euo pipefail
-DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$DIR/memory-audit.sh"
+exec "__DOTFILES__/scripts/opencode/memory-audit.sh"
