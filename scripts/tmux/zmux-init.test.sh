@@ -157,7 +157,7 @@ for session in DEV OPENCODE STRUDEL; do
     assert_session_project "$TMUX_SERVER" "$session" "$CHOSEN_PROJECT"
 done
 
-for target in DEV:1 DEV:2; do
+for target in DEV:1; do
     pane_dirs="$(tmux list-panes -t "$target" -F '#{pane_current_path}' | sort -u)"
     if [[ "$pane_dirs" == "$CHOSEN_PROJECT" ]]; then
         printf 'PASS %s panes all in chosen project\n' "$target"
@@ -166,6 +166,13 @@ for target in DEV:1 DEV:2; do
         failures=$((failures + 1))
     fi
 done
+dev_windows="$(tmux list-windows -t DEV | wc -l)"
+if [[ $dev_windows -eq 1 ]]; then
+    printf 'PASS DEV has a single window\n'
+else
+    printf 'FAIL DEV expected 1 window, got %s\n' "$dev_windows" >&2
+    failures=$((failures + 1))
+fi
 
 # STRUDEL's single window uses OPENCODE's 3-pane geometry, with plain shells only.
 for target in STRUDEL:1; do
@@ -197,11 +204,11 @@ fi
 
 # DEV keeps normal single-pane windows.
 tmux new-window -t DEV -c "$HOME"
-dev_panes="$(tmux list-panes -t DEV:3 -F '#{pane_index}' | wc -l)"
+dev_panes="$(tmux list-panes -t DEV:2 -F '#{pane_index}' | wc -l)"
 if [[ $dev_panes -eq 1 ]]; then
-    printf 'PASS DEV:3 has a single pane\n'
+    printf 'PASS DEV:2 has a single pane\n'
 else
-    printf 'FAIL DEV:3 expected 1 pane, got %s\n' "$dev_panes" >&2
+    printf 'FAIL DEV:2 expected 1 pane, got %s\n' "$dev_panes" >&2
     failures=$((failures + 1))
 fi
 
