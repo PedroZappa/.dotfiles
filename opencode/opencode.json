@@ -238,7 +238,8 @@
     "opencode-mobile-notifications@0.1.2"
   ],
   "instructions": [
-    "~/.local/share/opencode/files/memory/personality.md"
+    "~/.local/share/opencode/files/memory/personality.md",
+    "~/.local/share/opencode/files/memory/reusable-kit.md"
   ],
   "skills": [
     "~/.dotfiles/opencode/memory/skills"
