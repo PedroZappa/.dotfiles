@@ -260,19 +260,13 @@ create_rc_session() {
     tmux send-keys -t RC:1 'git pull' C-m
     tmux send-keys -t RC:1 'git submodule update --remote --merge' C-m
     
-    # Create obsidian RC window
+    # Create obsidian RC window as a plain vault shell; launch the app by hand.
     tmux new-window -t RC:2 -n 'obsidian' -c "$OBSIDIAN_VAULT_PATH"
     tmux send-keys -t RC:2 "cd '$OBSIDIAN_VAULT_PATH'" C-m
     if command -v eza &> /dev/null; then
         tmux send-keys -t RC:2 'eza -al' C-m
     else
         tmux send-keys -t RC:2 'll' C-m
-    fi
-    if command -v obsidian &> /dev/null; then
-        tmux split-window -t RC:2 -v 
-        tmux send-keys -t RC:2 "cd '$OBSIDIAN_VAULT_PATH'" C-m
-        tmux send-keys -t RC:2 'git pull' C-m
-        tmux send-keys -t RC:2 'obsidian' C-m
     fi
     
     # Create Btop window

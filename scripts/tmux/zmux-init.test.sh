@@ -40,6 +40,7 @@ TMUX_SERVER="zmux-test-$$"
 TMUX_SERVER_DEFAULT="zmux-default-$$"
 TMUX_SERVER_PICKER="zmux-picker-$$"
 TMUX_SERVER_OPENCODE="zmux-opencode-$$"
+TMUX_SERVER_RC="zmux-rc-$$"
 with_server() {
     local server=$1
     shift
@@ -48,7 +49,7 @@ with_server() {
 
 cleanup() {
     unset TMUX
-    for server in "$TMUX_SERVER" "$TMUX_SERVER_DEFAULT" "$TMUX_SERVER_PICKER" "$TMUX_SERVER_OPENCODE"; do
+    for server in "$TMUX_SERVER" "$TMUX_SERVER_DEFAULT" "$TMUX_SERVER_PICKER" "$TMUX_SERVER_OPENCODE" "$TMUX_SERVER_RC"; do
         tmux -L "$server" kill-server 2>/dev/null || true
     done
     rm -rf "$SOCKET_DIR"
@@ -362,6 +363,47 @@ if [[ $((opencode_after - opencode_before)) -eq 0 && ! -s "$STUB_DIR/fzf-calls.l
     printf 'PASS <prefix>c outside DEV has no picker and no mirror\n'
 else
     printf 'FAIL <prefix>c outside DEV changed OPENCODE windows or prompted\n' >&2
+    failures=$((failures + 1))
+fi
+
+# ---------------------------------------------------------------------------
+# 4. RC session: vault window stays a plain shell, Obsidian is not launched.
+# ---------------------------------------------------------------------------
+RC_STUB_DIR="$SOCKET_DIR/rc-stubs"
+mkdir -p "$RC_STUB_DIR"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$RC_STUB_DIR/git"
+printf '#!/usr/bin/env bash\nprintf "launched\\n" >> "%q"\n' "$SOCKET_DIR/obsidian-launched" > "$RC_STUB_DIR/obsidian"
+chmod +x "$RC_STUB_DIR/git" "$RC_STUB_DIR/obsidian"
+
+RC_ZDOTDIR="$SOCKET_DIR/rc-zdotdir"
+mkdir -p "$RC_ZDOTDIR"
+printf 'export PATH="%q:$PATH"\n' "$RC_STUB_DIR" > "$RC_ZDOTDIR/.zshenv"
+
+with_server "$TMUX_SERVER_RC" tmux new-session -d -s _RC_TEST_BOOT
+with_server "$TMUX_SERVER_RC" tmux set-environment -g PATH "$RC_STUB_DIR:$PATH"
+with_server "$TMUX_SERVER_RC" tmux set-environment -g ZDOTDIR "$RC_ZDOTDIR"
+with_server "$TMUX_SERVER_RC" env OBSIDIAN_VAULT_PATH="$CHOSEN_PROJECT" \
+    PATH="$RC_STUB_DIR:$PATH" bash "$INIT_SCRIPT" -n -w rc -a NONEXISTENT >/dev/null 2>&1
+with_server "$TMUX_SERVER_RC" tmux kill-session -t _RC_TEST_BOOT 2>/dev/null || true
+
+rc_window="$(with_server "$TMUX_SERVER_RC" tmux display-message -p -t RC:2 '#{window_name}')"
+if [[ $rc_window == obsidian ]]; then
+    printf 'PASS RC:2 keeps the obsidian window\n'
+else
+    printf 'FAIL RC:2 expected [obsidian], got [%s]\n' "$rc_window" >&2
+    failures=$((failures + 1))
+fi
+rc_panes="$(with_server "$TMUX_SERVER_RC" tmux list-panes -t RC:2 -F '#{pane_current_path}')"
+if [[ $rc_panes == "$CHOSEN_PROJECT" ]]; then
+    printf 'PASS RC:2 has a single vault shell\n'
+else
+    printf 'FAIL RC:2 expected one pane in [%s], got [%s]\n' "$CHOSEN_PROJECT" "$rc_panes" >&2
+    failures=$((failures + 1))
+fi
+if [[ ! -e $SOCKET_DIR/obsidian-launched ]]; then
+    printf 'PASS RC does not launch obsidian automatically\n'
+else
+    printf 'FAIL RC launched obsidian automatically\n' >&2
     failures=$((failures + 1))
 fi
 
