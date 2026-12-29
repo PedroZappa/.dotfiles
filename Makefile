@@ -5,7 +5,7 @@ ARGS ?=
 NVIM ?= nvim
 BENCH_FILE ?= $(HOME)/.cache/nvim-bench.log
 
-.PHONY: help test check check-secrets memory-sync nvim-bench install
+.PHONY: help test check check-secrets check-memory memory-sync nvim-bench install
 
 ##@ Help
 help: ## Show available targets
@@ -13,14 +13,17 @@ help: ## Show available targets
 
 ##@ Testing
 test: ## Run dotfiles regression tests
-	@for t in $(TESTS); do echo "==> $$t"; "$$t" || exit 1; done
+	@printf '%s\0' $(TESTS) | xargs -0 -n1 -P4 sh -c 'printf "==> %s\n" "$$1"; "$$1"' _
 
 ##@ Verification
-check: test check-secrets ## Run all checks
+check: test check-secrets check-memory ## Run all checks
 	@git diff --check
 
 check-secrets: ## Verify OpenCode credential hygiene and private memory split
 	@./scripts/opencode/security-check.sh
+
+check-memory: ## Audit staged changes in the private agent-memory repository
+	@./scripts/opencode/memory-audit.sh
 
 memory-sync: ## Sync the private agent-memory repository with origin/main
 	@./scripts/opencode/memory-sync.sh

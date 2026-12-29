@@ -4,9 +4,14 @@
 # and personal memory stays in the private submodule.
 set -euo pipefail
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$SCRIPT_DIR/../.." && pwd)"
+source "$SCRIPT_DIR/secret-rules.sh"
+
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/opencode"
+TMPDIR_AUDIT="$(mktemp -d "${TMPDIR:-/tmp}/opencode-sec.XXXXXX")"
+trap 'rm -rf "$TMPDIR_AUDIT"' EXIT
 failures=0
 
 fail() {
@@ -14,16 +19,27 @@ fail() {
   failures=$((failures + 1))
 }
 
-# 1. Local credential files must never be symlinks into the public repo, and
-#    must not be group/world readable.
-for f in "$CONFIG_HOME/service.json" "$DATA_HOME/auth.json" "$DATA_HOME/opencode.db"; do
-  [[ -e "$f" ]] || continue
+# 1. Local credential files must never be symlinks into the public repo and
+#    must not be group/world readable (including via macOS ACLs).
+local_creds=(
+  "$CONFIG_HOME/service.json"
+  "$CONFIG_HOME"/opencode-notifier*.json
+  "$DATA_HOME/auth.json"
+  "$DATA_HOME/opencode.db"
+  "$DATA_HOME/opencode.db-wal"
+  "$DATA_HOME/opencode.db-shm"
+)
+for f in "${local_creds[@]}"; do
+  [[ -e "$f" || -L "$f" ]] || continue
   if [[ -L "$f" ]]; then
     fail "local credential is a symlink: $f"
     continue
   fi
   if [[ "$(uname -s)" == Darwin ]]; then
     mode="$(stat -f '%Lp' "$f")"
+    if [[ "$(ls -le "$f")" == *': '* ]]; then
+      fail "local credential has ACL entries: $f"
+    fi
   else
     mode="$(stat -c '%a' "$f")"
   fi
@@ -36,25 +52,18 @@ if (( failures == 0 )); then
 fi
 
 # 2. Local-only filenames must not be tracked or staged in public dotfiles.
-secret_names='(^|/)(service\.json|auth\.json|opencode\.db($|-)|opencode-notifier.*\.json)$'
-bad="$( { git -C "$REPO" ls-files; git -C "$REPO" diff --cached --name-only; } | grep -E "$secret_names" || true )"
+bad="$( { git -C "$REPO" ls-files -z; git -C "$REPO" diff --cached --name-only --diff-filter=ACMRT -z; } | tr '\0' '\n' | grep -E -- "$OPCODE_AUDIT_FORBIDDEN_NAMES" || true )"
 if [[ -n "$bad" ]]; then
-  fail "local OpenCode credential file in public repo: $bad"
+  fail "local credential filename in public repo: $(printf '%s' "$bad" | tr '\n' ' ')"
 else
-  printf 'PASS no local OpenCode credential files tracked or staged\n'
+  printf 'PASS no local OpenCode credential filenames tracked or staged\n'
 fi
 
-# 3. No inline credentials in public OpenCode config, agents, commands, skills.
-credential_pattern='oc_sk_[A-Za-z0-9]|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16}|"password"[[:space:]]*:|Bearer[[:space:]]+[A-Za-z0-9._-]{16,}'
-files="$(git -C "$REPO" ls-files opencode | grep -v '^opencode/memory$' || true)"
-bad=""
-if [[ -n "$files" ]]; then
-  bad="$(printf '%s\n' "$files" | xargs grep -nE "$credential_pattern" || true)"
-fi
-if [[ -n "$bad" ]]; then
-  fail "possible credential in public opencode files: $bad"
+# 3. Redacted scan of every staged blob in the public repo.
+if ! opencode_audit_staged "$REPO" "$TMPDIR_AUDIT"; then
+  fail "staged public content failed secret audit"
 else
-  printf 'PASS no inline credentials in public opencode files\n'
+  printf 'PASS no inline credentials in staged public content\n'
 fi
 
 # 4. Personal memory must remain a gitlink to the private repo.

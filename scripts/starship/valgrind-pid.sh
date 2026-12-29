@@ -1,11 +1,9 @@
 #!/bin/bash
-#
-VALGRIND_PIDS=$(ps aux | grep valgrind.bin | grep -v grep | awk '{print $2}')
-COUNT=$(echo "$VALGRIND_PIDS" | wc -l)
+pids=$(pgrep -x valgrind.bin 2>/dev/null) || exit 0
+count=$(printf '%s\n' "$pids" | wc -l | tr -d ' ')
 
-if [ $COUNT -eq 1 ]; then
-	echo "$VALGRIND_PIDS"
-elif [ $COUNT -gt 1 ]; then
-	echo "⚔$COUNT"
+if [ "$count" -eq 1 ]; then
+  printf '%s\n' "$pids"
+elif [ "$count" -gt 1 ]; then
+  printf '⚔%s\n' "$count"
 fi
-

@@ -11,7 +11,7 @@
   <key>WorkingDirectory</key>
   <string>__HOME__/.dotfiles</string>
   <key>StartInterval</key>
-  <integer>300</integer>
+  <integer>1800</integer>
   <key>RunAtLoad</key>
   <true/>
 </dict>

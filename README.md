@@ -21,7 +21,7 @@ ___
 ### Cloning `zedro-dotfiles`
 
 ```sh
-git clone https://github.com/PedroZappa/zedro-dotfiles.git ~/.dotfiles
+git clone git@github.com:PedroZappa/.dotfiles.git ~/.dotfiles
 git submodule update --init --recursive --progress
 
 # to update submodules
@@ -43,7 +43,7 @@ machine-local (Homebrew/Rust setup).
 #### Run regression checks
 
 ```sh
-make check   # runs scripts/*/*.test.sh and git diff --check
+make check   # runs scripts/*/*.test.sh, OpenCode secret/memory audits, and git diff --check
 ```
 
 ___

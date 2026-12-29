@@ -25,6 +25,10 @@ link() {
     printf 'skip (real directory): %s\n' "$dst" >&2
     return 0
   fi
+  if [[ "$src" == "$DOTFILES/opencode/opencode.json" && -f "$dst" && ! -L "$dst" ]]; then
+    printf 'skip (local consumer config): %s\n' "$dst" >&2
+    return 0
+  fi
   run mkdir -p "$(dirname "$dst")"
   run ln -sfn "$src" "$dst"
 }
@@ -57,20 +61,24 @@ done
 run mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
 
 # OS-specific git credential helper (tracked .gitconfig includes this file).
-if [[ ! -e "$HOME/.gitconfig.local" ]]; then
+if [[ ! -e "$HOME/.gitconfig.local" && ! -L "$HOME/.gitconfig.local" ]]; then
   helper=cache
   [[ $(uname -s) == Darwin ]] && helper=osxkeychain
   if (( DRY_RUN )); then
     printf '+ write %s ([credential] helper = %s)\n' "$HOME/.gitconfig.local" "$helper"
   else
-    printf '[credential]\n\thelper = %s\n' "$helper" > "$HOME/.gitconfig.local"
-    chmod 600 "$HOME/.gitconfig.local"
+    (umask 077; printf '[credential]\n\thelper = %s\n' "$helper" > "$HOME/.gitconfig.local")
   fi
 fi
 
-# Git pre-commit hook: enforce OpenCode secret hygiene on public commits.
+# Git pre-commit hooks: enforce secret hygiene on public commits and in the
+# private memory submodule.
 HOOK_PATH="$(git -C "$DOTFILES" rev-parse --absolute-git-dir)/hooks/pre-commit"
 run ln -sfn "$DOTFILES/scripts/opencode/pre-commit" "$HOOK_PATH"
+if [[ -e "$DOTFILES/opencode/memory/.git" ]]; then
+  MEM_HOOK_PATH="$(git -C "$DOTFILES/opencode/memory" rev-parse --absolute-git-dir)/hooks/pre-commit"
+  run ln -sfn "$DOTFILES/scripts/opencode/memory-pre-commit" "$MEM_HOOK_PATH"
+fi
 
 # Periodic sync of the private agent-memory repository.
 case "$(uname -s)" in
@@ -93,9 +101,12 @@ case "$(uname -s)" in
     if (( DRY_RUN )); then
       printf '+ render %s\n' "$PLIST"
     else
-      sed "s|__HOME__|$HOME|g" "$DOTFILES/scripts/opencode/launchd/com.pedrozappa.opencode-memory-sync.plist" > "$PLIST"
-      launchctl unload "$PLIST" 2>/dev/null || true
-      launchctl load "$PLIST"
+      home_esc="${HOME//\\/\\\\}"
+      home_esc="${home_esc//&/\\&}"
+      home_esc="${home_esc//|/\\|}"
+      (umask 077; sed "s|__HOME__|$home_esc|g" "$DOTFILES/scripts/opencode/launchd/com.pedrozappa.opencode-memory-sync.plist" > "$PLIST")
+      launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || launchctl unload "$PLIST" 2>/dev/null || true
+      launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null || launchctl load "$PLIST"
     fi
     ;;
 esac

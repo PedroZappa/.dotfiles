@@ -98,9 +98,16 @@ pointer is public; its contents are private.
   read and write memory on demand without burning Go quota on maintenance runs.
 - Both machines sync the private repo directly through Git via
   `make memory-sync` (`scripts/opencode/memory-sync.sh`): pull `--rebase
-  --autostash`, commit local memory changes, push to `origin/main`. A systemd
-  user timer (Linux) or LaunchAgent (macOS) runs it every 5 minutes. No
-  Syncthing, HA add-on, or `.git*` sync exclusion is needed.
+  --autostash`, stage changes, audit them, commit, push to `origin/main`. A
+  systemd user timer (Linux) or LaunchAgent (macOS) runs it every 15/30 minutes.
+  No Syncthing, HA add-on, or `.git*` sync exclusion is needed.
+- `scripts/opencode/memory-audit.sh` (`make check-memory`) runs before every
+  memory commit, using shared rules from `scripts/opencode/secret-rules.sh` and
+  a pre-commit hook inside the private submodule as defense in depth. It rejects
+  staged secret-like filenames, blobs over 1 MiB, and inline credential patterns
+  (including renamed files), printing only `file:line` locations — never the
+  matched secret. A failure aborts the commit and push so the changes stay
+  staged for inspection.
 - Agent-written skills from `home_memory` target `~/.config/opencode/skills`,
   currently symlinked to the public `~/.dotfiles/opencode/skills`. Repoint that
   symlink to `opencode/memory/skills` and load the public skills via the `skills`
@@ -111,13 +118,13 @@ Bootstrap on another machine (Linux or macOS):
 1. `git submodule update --init opencode/memory`
 2. `git -C opencode/memory checkout main` — submodule init leaves HEAD detached;
    the sync script switches to `main` automatically when the tree is clean.
-3. Symlink `~/.local/share/opencode/files` to `opencode/memory/files` (or let
-   `scripts/arch/sym.sh` do it).
+3. Symlink `~/.local/share/opencode/files` to `opencode/memory/files` on Linux
+   with `scripts/arch/sym.sh`; on macOS use `scripts/setup.sh` and `ln -s`
+   manually (`sym.sh` requires bash 4, while macOS ships bash 3.2).
 4. On the consumer machine, keep `experimental.home_memory` off and add a
    `references.files` entry pointing at `~/.local/share/opencode/files` in
-   `~/.config/opencode/opencode.json`. Note that `scripts/setup.sh` symlinks
-   `opencode.json` from dotfiles, so write the consumer config as a direct file
-   after running setup on that machine.
+   `~/.config/opencode/opencode.json`. `setup.sh` and `sym.sh` both preserve an
+   existing local consumer `opencode.json` instead of replacing it.
 5. Run `scripts/setup.sh` to install the pre-commit hook and the periodic sync
    timer (`systemctl --user` on Linux, `~/Library/LaunchAgents` on macOS).
 

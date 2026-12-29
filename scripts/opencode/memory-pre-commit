@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Git pre-commit hook for the private agent-memory repository.
+set -euo pipefail
+DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "$DIR/memory-audit.sh"

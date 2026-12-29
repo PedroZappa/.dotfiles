@@ -7,12 +7,6 @@
 # Load Colors
 source ~/.dotfiles/scripts/colors.sh
 
-# Set default env
-IP2SEND=192.168.1.169 # IP to send to
-DEST_USER=zedro				# User to send to
-DEST_PATH="~/"				# Destination path
-PORT=3333							# Port to send audio stream
-
 # Stream Settings
 N_CH=2 # Number of channels
 RATE=44100 # Bit Rate

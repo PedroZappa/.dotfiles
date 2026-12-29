@@ -316,7 +316,7 @@ symbol = " "
 symbol = " "
 
 [custom.valgrind]
-when  = "ps aux | grep valgrind | grep -v grep"
+when  = "pgrep -x valgrind.bin >/dev/null 2>&1"
 command = "~/.dotfiles/scripts/starship/valgrind-pid.sh"
 format = "[⟪ ](bold red)[$symbol]($style) [$output](dimmed underline)[ ⟫](bold red) "
 style = "dimmed white"

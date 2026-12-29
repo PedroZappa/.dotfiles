@@ -63,8 +63,11 @@ export PATH="$PATH:$HOME/go/bin"
 # colored GCC warnings and errors
 export GCC_COLORS='error=01;31:warning=01;35:note=01;36:caret=01;32:locus=01:quote=01'
 
-# Ollama
-export OLLAMA_ORIGINS="*"
+# Ollama: restrict cross-origin access to loopback only
+export OLLAMA_ORIGINS="http://localhost,http://127.0.0.1"
+
+# Disables interactive terminal banners by default; set DOTFILES_BANNERS=1 to opt in.
+export DOTFILES_BANNERS="${DOTFILES_BANNERS:-0}"
 
 # Obsidian
 case "$(uname -s)" in

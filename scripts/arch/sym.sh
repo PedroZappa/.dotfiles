@@ -6,28 +6,25 @@
 # Enable error handling
 # set -euo pipefail
 
-# Load Colors
-if [ -d ~/.dotfiles ]; then
+# Load Colors from the local checkout only (never fetch and source remote code).
+if [ -d ~/.dotfiles ] && [ -f ~/.dotfiles/scripts/colors.sh ]; then
     source ~/.dotfiles/scripts/colors.sh
+elif [ -f ~/colors.sh ]; then
+    source ~/colors.sh
 else
-    if [ ! -f ~/colors.sh ]; then
-        echo -e "${YEL}Colors script not found, downloading: ${D}"
-        wget https://raw.githubusercontent.com/PedroZappa/.dotfiles.min/refs/heads/main/scripts/colors.sh
-    fi
-    source ./colors.sh
+    echo "Error: scripts/colors.sh not found in ~/.dotfiles" >&2
+    exit 1
 fi
 
 # Check bash version for associative array support
 if [ "${BASH_VERSINFO:-0}" -lt 4 ]; then
-    echo "Error: This script requires bash version 4.0 or higher." >&2
+    echo "Error: This script requires bash version 4.0 or higher (use scripts/setup.sh on macOS)." >&2
     exit 1
 fi
 
-# Get $USER home directory
-if [ -n "$SUDO_USER" ]; then
-    HOME=$(eval echo ~$SUDO_USER)
-else
-    HOME=$HOME
+# Get $SUDO_USER home directory without eval
+if [ -n "$SUDO_USER" ] && command -v getent >/dev/null 2>&1; then
+    HOME=$(getent passwd "$SUDO_USER" | cut -d: -f6)
 fi
 
 # Detect OS
@@ -71,11 +68,11 @@ declare -A FILES=(
     #["$HOME/.dotfiles/eww/"]="$HOME/.config/eww"
     ["$HOME/.dotfiles/spotify-player/"]="$HOME/.config/spotify-player"
     #["$HOME/.dotfiles/.mcphost.json"]="$HOME/.mcphost.json"
-    ["$HOME/.dotfiles/opencode/opencode.json"]="$HOME/.config/opencode/opencode.json"
-    ["$HOME/.dotfiles/opencode/AGENTS.md"]="$HOME/.config/opencode/AGENTS.md"
-    ["$HOME/.dotfiles/opencode/commands"]="$HOME/.config/opencode/commands"
-    ["$HOME/.dotfiles/opencode/agents"]="$HOME/.config/opencode/agents"
-    ["$HOME/.dotfiles/opencode/memory/files"]="$HOME/.local/share/opencode/files"
+    ["$HOME/.dotfiles/opencode/opencode.json"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
+    ["$HOME/.dotfiles/opencode/AGENTS.md"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
+    ["$HOME/.dotfiles/opencode/commands"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
+    ["$HOME/.dotfiles/opencode/agents"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/agents"
+    ["$HOME/.dotfiles/opencode/memory/files"]="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/files"
 )
 
 # Add VSCode
@@ -90,7 +87,7 @@ fi
 
 # Define the backup directory with timestamp
 BACKUP_DIR="$HOME/.dotfiles_bak/$(date +%Y%m%d_%H%M%S)"
-mkdir -p "$BACKUP_DIR"
+(umask 077; mkdir -p "$BACKUP_DIR")
 
 # Create symlinks to .dotfiles
 create_symlink() {
@@ -101,6 +98,12 @@ create_symlink() {
     if [ ! -e "$SRC" ]; then
         echo "${RED}Error: Source $SRC does not exist${D}" >&2
         return 1
+    fi
+
+    # Preserve a consumer machine's local OpenCode config
+    if [ "$SRC" = "$HOME/.dotfiles/opencode/opencode.json" ] && [ -f "$DEST" ] && [ ! -L "$DEST" ]; then
+        echo "${YEL}Skipping local consumer config: $DEST${D}" >&2
+        return 0
     fi
 
     # Backup existing destination if it exists

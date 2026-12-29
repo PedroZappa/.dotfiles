@@ -234,8 +234,8 @@
     "provider": "random"
   },
   "plugins": [
-    "@mohak34/opencode-notifier@latest",
-    "opencode-mobile-notifications"
+    "@mohak34/opencode-notifier@1.4.0",
+    "opencode-mobile-notifications@0.1.2"
   ],
   "instructions": [
     "~/.local/share/opencode/files/memory/personality.md"
