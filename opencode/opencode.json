@@ -237,5 +237,14 @@
     "@mohak34/opencode-notifier@latest",
     "opencode-mobile-notifications"
   ],
+  "instructions": [
+    "~/.local/share/opencode/files/memory/personality.md"
+  ],
+  "skills": [
+    "~/.dotfiles/opencode/memory/skills"
+  ],
+  "experimental": {
+    "home_memory": true
+  },
   "update": "notify"
 }

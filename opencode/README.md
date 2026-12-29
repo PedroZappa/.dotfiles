@@ -79,6 +79,58 @@ subagents run their distinct named models. Specialist subagents invoked by
 `linux-theming` provide on-demand expertise alongside the built-in and
 Omarchy skills.
 
+## Memory
+
+Personal memory lives in the private `PedroZappa/agent-memory` repository,
+added as the `opencode/memory` submodule of `.dotfiles`. Only the submodule
+pointer is public; its contents are private.
+
+- `~/.local/share/opencode/files` symlinks to `opencode/memory/files/`, so
+  `experimental.home_memory: true` writes notes into the private submodule.
+- Personal personality preferences live in
+  `opencode/memory/files/memory/personality.md`, loaded into every session via
+  `instructions` in `opencode.json` (path only is public, content is private).
+- `opencode/memory/skills/` is added to the global `skills` search path so
+  shared skills load automatically on every machine.
+- **This machine is the only maintenance writer.** `home_memory` runs its daily
+  unattended consolidation here; other machines keep `experimental.home_memory`
+  off and register a `files` reference to the synced directory instead, so they
+  read and write memory on demand without burning Go quota on maintenance runs.
+- Syncthing on Home Assistant (over Tailscale) shares only `files/` and `skills/`
+  as content, with `.git*` excluded. Git commits and pushes happen only on this
+  machine, so the submodule history stays conflict-free. After Syncthing delivers
+  changes, publish them with
+  `git -C opencode/memory add -A && git -C opencode/memory commit -m "memory: sync" && git -C opencode/memory push`.
+- Agent-written skills from `home_memory` target `~/.config/opencode/skills`,
+  currently symlinked to the public `~/.dotfiles/opencode/skills`. Repoint that
+  symlink to `opencode/memory/skills` and load the public skills via the `skills`
+  array if those skills must also stay private.
+
+Bootstrap on another machine: `git submodule update --init opencode/memory`,
+then symlink `~/.local/share/opencode/files` to `opencode/memory/files` (or let
+`scripts/arch/sym.sh` do it).
+
+## Security split
+
+Public in `.dotfiles/opencode/`: `opencode.json` (models, policies, permissions,
+agent prompts, paths), `AGENTS.md`, `agents/`, `commands/`, `skills/`, and the
+`opencode/memory` submodule pointer. No credentials belong here; use
+`{env:VAR}` or `{file:~/.secrets/...}` in config if a key is ever needed.
+
+Private in `opencode/memory` (submodule): memory notes, personal personality,
+docs, scripts, and shared skills.
+
+Local-only, never linked or committed: `~/.config/opencode/service.json`
+(contains the remote service password), `~/.local/share/opencode/auth.json`,
+`opencode.db` and its WAL/SHM, `tool-output/`, `snapshot/`, `log/`, and
+`opencode-notifier*.json`. All credential files stay mode `0600`.
+
+Enforced by `make check-secrets` (also part of `make check`) and a pre-commit
+hook installed by `scripts/setup.sh` via `scripts/opencode/pre-commit`: local
+secret filenames are gitignored, mode `0600` is checked, public `opencode/`
+files are scanned for inline credentials, and `opencode/memory` must remain a
+gitlink to the private repo.
+
 ## Syncing
 
 `~/.config/opencode/opencode.json` is a copy of `opencode/opencode.json`

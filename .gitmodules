@@ -4,3 +4,6 @@
 [submodule "scripts/env/zEnv_projects"]
 	path = scripts/env/zEnv_projects
 	url = git@github.com:PedroZappa/zEnv_projects.git
+[submodule "opencode/memory"]
+	path = opencode/memory
+	url = git@github.com:PedroZappa/agent-memory.git

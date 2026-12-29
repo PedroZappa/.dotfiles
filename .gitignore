@@ -16,3 +16,10 @@ weechat/plugins.conf
 weechat/relay.conf
 weechat/ecdsa.pem
 .opencode/bin
+
+# Local-only OpenCode credentials and runtime state (never commit)
+opencode/service.json
+opencode/auth.json
+opencode/opencode.db*
+opencode/opencode-notifier*.json
+*sync-conflict*

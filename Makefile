@@ -5,7 +5,7 @@ ARGS ?=
 NVIM ?= nvim
 BENCH_FILE ?= $(HOME)/.cache/nvim-bench.log
 
-.PHONY: help test check nvim-bench install
+.PHONY: help test check check-secrets nvim-bench install
 
 ##@ Help
 help: ## Show available targets
@@ -16,8 +16,11 @@ test: ## Run dotfiles regression tests
 	@for t in $(TESTS); do echo "==> $$t"; "$$t" || exit 1; done
 
 ##@ Verification
-check: test ## Run all checks
+check: test check-secrets ## Run all checks
 	@git diff --check
+
+check-secrets: ## Verify OpenCode credential hygiene and private memory split
+	@./scripts/opencode/security-check.sh
 
 nvim-bench: ## Profile Neovim startup on a real Lua buffer
 	@mkdir -p "$(dir $(BENCH_FILE))"

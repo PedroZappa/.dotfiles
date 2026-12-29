@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Git pre-commit hook installed by scripts/setup.sh.
+set -euo pipefail
+REPO="$(git rev-parse --show-toplevel)"
+exec "$REPO/scripts/opencode/security-check.sh"

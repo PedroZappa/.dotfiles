@@ -68,4 +68,8 @@ if [[ ! -e "$HOME/.gitconfig.local" ]]; then
   fi
 fi
 
+# Git pre-commit hook: enforce OpenCode secret hygiene on public commits.
+HOOK_PATH="$(git -C "$DOTFILES" rev-parse --absolute-git-dir)/hooks/pre-commit"
+run ln -sfn "$DOTFILES/scripts/opencode/pre-commit" "$HOOK_PATH"
+
 printf 'dotfiles: setup complete\n'
