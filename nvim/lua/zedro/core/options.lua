@@ -102,6 +102,7 @@ vim.opt.completeopt = 'menuone,noselect'
 opt.showcmd = true
 opt.showmode = true
 opt.laststatus = 3
+opt.cmdheight = 0 -- no empty command-line row at the bottom of the screen
 -- opt.iskeyword:append("-") -- Considers '-' as part of a word
 
 -- Appearance

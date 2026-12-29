@@ -31,6 +31,8 @@ cursor-style = bar
 cursor-style-blink = true
 
 # Window
+# No vertical padding so the terminal reports every row the window can fit.
+window-padding-y = 0
 window-vsync = true
 window-inherit-working-directory = true
 window-decoration = auto
