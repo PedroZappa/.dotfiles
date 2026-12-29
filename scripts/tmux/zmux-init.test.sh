@@ -4,10 +4,32 @@
 # against isolated named tmux servers so the user's sessions are untouched.
 set -euo pipefail
 
+# PTY-based attach/picker checks need a terminfo with clear support.
+export TERM=xterm-256color
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INIT_SCRIPT="$SCRIPT_DIR/zmux-init.sh"
 TMUX_CONF="$HOME/.dotfiles/.tmux.conf"
 SOCKET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/zmux-test.XXXXXX")"
+
+# Self-contained repo fixture via REPOS so the tests do not depend on the
+# user's real ~/C0D3 directory layout or repo counts.
+REPOS_FIXTURE="$SOCKET_DIR/repos"
+create_repo() {
+    mkdir -p "$1"
+    git -C "$1" init -q
+}
+mkdir -p "$REPOS_FIXTURE/STRUDEL"
+create_repo "$REPOS_FIXTURE/STRUDEL/strdl-nvim"
+create_repo "$REPOS_FIXTURE/STRUDEL/strudel.zedro"
+for i in $(seq 1 8); do
+    create_repo "$REPOS_FIXTURE/STRUDEL/extra-$i"
+done
+create_repo "$REPOS_FIXTURE/42/009_minishell"
+for i in $(seq 1 60); do
+    create_repo "$REPOS_FIXTURE/dev/repo-$i"
+done
+export REPOS="$REPOS_FIXTURE/"
 
 # macOS tmux ignores TMUX_TMPDIR, so isolate via named sockets (-L) encoded in
 # TMUX. Each test phase gets its own server; the user's sessions are untouched.
@@ -118,15 +140,16 @@ wait_for_command() {
 # ---------------------------------------------------------------------------
 # 1. Non-interactive run with -p override: shared DEV/OPENCODE dir + STRUDEL.
 # ---------------------------------------------------------------------------
-CHOSEN_PROJECT="$HOME/C0D3/STRUDEL/strudel-nvim"
+CHOSEN_PROJECT="$REPOS_FIXTURE/STRUDEL/strdl-nvim"
+CHOSEN_NAME='strdl-nvim'
 bash "$INIT_SCRIPT" -n -p "$CHOSEN_PROJECT" -w dev,strudel,opencode -a NONEXISTENT >/dev/null 2>&1
 tmux kill-session -t _ZMUX_TEST_BOOT 2>/dev/null || true
 
 dev_name="$(tmux display-message -p -t DEV:1 '#{window_name}')"
-if [[ "$dev_name" == 'strudel-nvim' ]]; then
+if [[ "$dev_name" == "$CHOSEN_NAME" ]]; then
     printf 'PASS DEV:1 has a name: [%s]\n' "$dev_name"
 else
-    printf 'FAIL DEV:1 expected [strudel-nvim], got [%s]\n' "$dev_name" >&2
+    printf 'FAIL DEV:1 expected [%s], got [%s]\n' "$CHOSEN_NAME" "$dev_name" >&2
     failures=$((failures + 1))
 fi
 
@@ -146,7 +169,7 @@ done
 
 # STRUDEL's single window uses OPENCODE's 3-pane geometry, with plain shells only.
 for target in STRUDEL:1; do
-    expected='strudel-nvim'
+    expected="$CHOSEN_NAME"
     actual="$(tmux display-message -p -t "$target" '#{window_name}')"
     if [[ "$actual" == "$expected" ]]; then
         printf 'PASS %s: [%s]\n' "$target" "$actual"
@@ -205,6 +228,10 @@ while [[ $# -gt 0 ]]; do
         *) shift ;;
     esac
 done
+# Ignore non-picker fzf calls such as `fzf --zsh` during pane shell startup.
+if [[ $prompt != *"project >"* ]]; then
+    exit 0
+fi
 if [[ $prompt == STRUDEL* ]]; then
     echo strudel >> "$stub_dir/fzf-calls.log"
     candidates="$stub_dir/candidates-strudel.txt"
@@ -224,7 +251,7 @@ chmod +x "$STUB_DIR/fzf"
 
 # macOS script(1) strips TMUX from its child environment, so re-inject it with
 # env inside the PTY to keep the picker run on its isolated server.
-script -q /dev/null env "TMUX=$SOCKET_BASE/$TMUX_SERVER_PICKER,0,0" \
+SHELL=/bin/bash script -q /dev/null -- env "TMUX=$SOCKET_BASE/$TMUX_SERVER_PICKER,0,0" \
     bash "$INIT_SCRIPT" -w dev,strudel,opencode -a NONEXISTENT >/dev/null 2>&1
 
 assert_picker_scope() {
@@ -234,7 +261,7 @@ assert_picker_scope() {
         while IFS=$'\t' read -r _ path; do
             [[ -e $path/.git ]] || bad_git=$((bad_git + 1))
             [[ $path == "$allowed_root"* ]] || outside=$((outside + 1))
-            [[ $path == "$HOME/C0D3/STRUDEL/"* ]] || outside_strudel=$((outside_strudel + 1))
+            [[ $path == "$REPOS_FIXTURE/STRUDEL/"* ]] || outside_strudel=$((outside_strudel + 1))
             count=$((count + 1))
         done < "$file"
     fi
@@ -253,8 +280,8 @@ assert_picker_scope() {
     fi
 }
 
-assert_picker_scope "$STUB_DIR/candidates-dev.txt" 60 "$HOME/C0D3/" true
-assert_picker_scope "$STUB_DIR/candidates-strudel.txt" 8 "$HOME/C0D3/STRUDEL/" false
+assert_picker_scope "$STUB_DIR/candidates-dev.txt" 60 "$REPOS_FIXTURE" true
+assert_picker_scope "$STUB_DIR/candidates-strudel.txt" 8 "$REPOS_FIXTURE/STRUDEL/" false
 
 dev_calls="$(grep -c '^dev$' "$STUB_DIR/fzf-calls.log" || true)"
 strudel_calls="$(grep -c '^strudel$' "$STUB_DIR/fzf-calls.log" || true)"
@@ -265,8 +292,8 @@ else
     failures=$((failures + 1))
 fi
 
-DEV_CHOSEN="$HOME/C0D3/42/009_minishell"
-STRUDEL_CHOSEN="$HOME/C0D3/STRUDEL/strudel.zedro"
+DEV_CHOSEN="$REPOS_FIXTURE/42/009_minishell"
+STRUDEL_CHOSEN="$REPOS_FIXTURE/STRUDEL/strudel.zedro"
 assert_session_project "$TMUX_SERVER_PICKER" DEV "$DEV_CHOSEN"
 assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$DEV_CHOSEN"
 assert_session_project "$TMUX_SERVER_PICKER" STRUDEL "$STRUDEL_CHOSEN"
@@ -282,7 +309,7 @@ fi
 
 # OPENCODE-only startup must still prompt the DEV-scope picker.
 : > "$STUB_DIR/fzf-calls.log"
-script -q /dev/null env "TMUX=$SOCKET_BASE/$TMUX_SERVER_OPENCODE,0,0" \
+SHELL=/bin/bash script -q /dev/null -- env "TMUX=$SOCKET_BASE/$TMUX_SERVER_OPENCODE,0,0" \
     bash "$INIT_SCRIPT" -w opencode -a NONEXISTENT >/dev/null 2>&1
 if [[ "$(grep -c '^dev$' "$STUB_DIR/fzf-calls.log" || true)" -eq 1 ]]; then
     printf 'PASS opencode-only startup prompted the picker\n'
@@ -300,7 +327,7 @@ eval "with_server \"$TMUX_SERVER_PICKER\" tmux $(grep '^bind c ' "$TMUX_CONF")"
 with_server "$TMUX_SERVER_PICKER" tmux set-environment -g PATH "$STUB_DIR:$PATH"
 : > "$STUB_DIR/fzf-calls.log"
 ( printf '\002c'; sleep 2; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
-    timeout 8 script -q /dev/null tmux attach-session -t DEV >/dev/null 2>&1 || true
+    timeout 8 script -q /dev/null -- tmux attach-session -t DEV >/dev/null 2>&1 || true
 
 dev_windows="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#W')"
 if [[ $dev_windows == *009_minishell* ]]; then
@@ -322,7 +349,7 @@ assert_three_pane_layout "$TMUX_SERVER_PICKER" OPENCODE:2 "$DEV_CHOSEN"
 : > "$STUB_DIR/fzf-calls.log"
 opencode_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
 ( printf '\002c'; sleep 1; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
-    timeout 5 script -q /dev/null tmux attach-session -t STRUDEL >/dev/null 2>&1 || true
+    timeout 5 script -q /dev/null -- tmux attach-session -t STRUDEL >/dev/null 2>&1 || true
 opencode_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
 if [[ $((opencode_after - opencode_before)) -eq 0 && ! -s "$STUB_DIR/fzf-calls.log" ]]; then
     printf 'PASS <prefix>c outside DEV has no picker and no mirror\n'
