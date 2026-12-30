@@ -26,18 +26,19 @@ specialist review, and maintenance — uses cheap Go models led by Hy4.1 Flash.
 | Background subagents | `explore`, `general` | `opencode-go/deepseek-v4.1-flash#low`, `opencode-go/hy4-flash#high` | `subagent` | Fast codebase search; delegated implementation and testing |
 | Panel | `panel-claude`, `panel-gpt`, `panel-gemini`, `panel-deepseek-pro` | `opencode-go/claude-haiku-5-5#high`, `opencode-go/gpt-6-luna#high`, `opencode-go/gemini-4-argon#high`, `opencode-go/deepseek-v4-pro#high` | `all` | Four independent, web-enabled, read-only panelists matching their names |
 | Teaching | `mentor` | `opencode-go/hy4-flash#high` | `primary` | Socratic explanations, opt-in progressive hints, feedback without implementing |
+| Music | `composer`, `audio-engineer` | `opencode-go/hy4-flash#high` | `all` | Musical structure and theory; signal chain, mixing/mastering and DSP |
 
 Each `panel-*` agent runs the model family its name states, at `#high` effort to
 limit cost. They are `mode: all` so they can be selected independently in the TUI
 and launched in parallel as subagents. Their permissions deny edits, shell,
 subagents, and questions, so panel rounds stay isolated and read-only.
 
-Existing specialist subagents (`architect`, `code-reviewer`, `debugger`,
-`performance-engineer`, `security-auditor`, `socrates`, `technical-researcher`,
-`test-engineer`) explicitly pin `opencode-go/hy4-flash#high` so they never
-inherit a frontier model from the parent session. Hidden maintenance agents
-(`compaction`, `title`, `summary`) are pinned to `opencode-go/hy4-flash` for the
-same reason.
+The new `composer` and `audio-engineer` agents and existing specialist subagents
+(`architect`, `code-reviewer`, `debugger`, `performance-engineer`,
+`security-auditor`, `socrates`, `technical-researcher`, `test-engineer`)
+explicitly pin `opencode-go/hy4-flash#high` so they never inherit a frontier
+model from the parent session. Hidden maintenance agents (`compaction`, `title`,
+`summary`) are pinned to `opencode-go/hy4-flash` for the same reason.
 
 ## Commands
 
@@ -78,6 +79,18 @@ subagents run their distinct named models. Specialist subagents invoked by
 `code-review`, `software-architecture`, `tdd`, `office-documents`, and
 `linux-theming` provide on-demand expertise alongside the built-in and
 Omarchy skills.
+
+## Audio inspection
+
+`composer` and `audio-engineer` share `opencode/scripts/audio-inspect.py`, a
+local helper using ffmpeg, numpy, and matplotlib already on the machine. It
+reports RMS, peak, crest factor, clipping, tempo, key estimate, band balance,
+centroid, rolloff, flatness, zero-crossing rate, and an RMS envelope, and can
+render a log-frequency spectrogram PNG for visual inspection. OpenCode
+sessions carry text and images only, so this gives both agents measurable
+evidence about audio files without sending data off-host or adding
+dependencies. Run `python3 ~/.dotfiles/opencode/scripts/audio-inspect.test.py`
+for its deterministic regression tests.
 
 ## Memory
 
