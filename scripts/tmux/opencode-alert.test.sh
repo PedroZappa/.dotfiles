@@ -158,6 +158,15 @@ try:
     check('active pane does not alert',
           sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == ''
           and sh('display-message', '-p', '-t', 'test:1', '#{@pane_alert}') == '')
+
+    # A world-writable client registry under /tmp must not be trusted.
+    sh('select-window', '-t', 'test:2')
+    os.chmod(os.path.join(os.environ['TMPDIR'], f'opencode-notifier-{os.getuid()}', 'clients'), 0o777)
+    alert('question')
+    time.sleep(0.2)
+    drain()
+    check('world-writable client registry is ignored',
+          sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == '')
 finally:
     os.kill(pid, signal.SIGKILL)
     os.waitpid(pid, 0)

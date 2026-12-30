@@ -3,7 +3,7 @@
     "mcp-obsidian": {
       "command": "uvx",
       "args": [
-        "mcp-obsidian"
+        "mcp-obsidian==0.2.3"
       ],
       "env": {
         "OBSIDIAN_API_KEY": "${env://OBSIDIAN_API_KEY}"
@@ -12,7 +12,7 @@
     "git": {
       "command": "uvx",
       "args": [
-        "mcp-server-git"
+        "mcp-server-git==2026.12.25"
       ]
     }
   }

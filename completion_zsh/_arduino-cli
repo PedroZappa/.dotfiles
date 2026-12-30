@@ -45,19 +45,19 @@ _arduino-cli()
         flagPrefix="-P ${BASH_REMATCH}"
     fi
 
-    # Prepare the command to obtain completions
-    requestComp="${words[1]} __complete ${words[2,-1]}"
+    # Build argv directly; never eval user-typed words (command substitution in
+    # a pasted command would otherwise run before Enter).
+    local -a requestArgs=("${words[1]}" __complete "${words[@]:2}")
     if [ "${lastChar}" = "" ]; then
         # If the last parameter is complete (there is a space following it)
         # We add an extra empty parameter so we can indicate this to the go completion code.
         __arduino-cli_debug "Adding extra empty parameter"
-        requestComp="${requestComp} \"\""
+        requestArgs+=("")
     fi
 
-    __arduino-cli_debug "About to call: eval ${requestComp}"
+    __arduino-cli_debug "About to call: ${requestArgs[*]}"
 
-    # Use eval to handle any environment variables and such
-    out=$(eval ${requestComp} 2>/dev/null)
+    out=$("${requestArgs[@]}" 2>/dev/null)
     __arduino-cli_debug "completion output: ${out}"
 
     # Extract the directive integer following a : from the last line

@@ -23,6 +23,10 @@ function M.view_pr_logs()
 
   -- Add Latest merged PR information to buffer
   local merge_commit = pr_info.mergeCommit.oid
+  if type(merge_commit) ~= "string" or not merge_commit:match("^%x+$") then
+    vim.fn.appendbufline(buf, "$", "Error: Invalid merge commit OID from GitHub.")
+    return
+  end
   vim.fn.appendbufline(buf, "$", "")
   vim.fn.appendbufline(buf, "$", "-- Latest merged PR --")
   vim.fn.appendbufline(buf, "$", "PR #" .. pr_info.number .. ": " .. pr_info.title)
@@ -46,8 +50,7 @@ function M.view_pr_logs()
   vim.fn.appendbufline(buf, "$", "-- Commits AFTER last merged PR (Next PR content) --")
 
   -- Corrected git log command to get commits after the merge commit
-  local git_log_cmd = "git log " .. merge_commit .. "..HEAD --pretty=fuller"
-  local git_logs = vim.fn.systemlist(git_log_cmd)
+  local git_logs = vim.fn.systemlist({ "git", "log", merge_commit .. "..HEAD", "--pretty=fuller" })
 
   if #git_logs > 0 then
     for _, line in ipairs(git_logs) do

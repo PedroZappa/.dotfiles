@@ -8,15 +8,14 @@
 # Run the following command to get list of available colors
 # bash -c 'for c in {0..255}; do tput setaf $c; tput setaf $c | cat -v; echo =$c; done'
 
-# Load Colors
-if [ -d ~/.dotfiles ]; then
-    source ~/.dotfiles/scripts/colors.sh
+# Load Colors from the local checkout; never fetch and execute remote shell code.
+if [ -f "$HOME/.dotfiles/scripts/colors.sh" ]; then
+    source "$HOME/.dotfiles/scripts/colors.sh"
+elif [ -f "$HOME/colors.sh" ]; then
+    source "$HOME/colors.sh"
 else
-    if [ ! -f ~/colors.sh ]; then
-        echo -e "${YEL}Colors script not found, downloading: ${D}"
-        wget https://raw.githubusercontent.com/PedroZappa/.dotfiles.min/refs/heads/main/scripts/colors.sh
-    fi
-    source ./colors.sh
+    echo "Error: scripts/colors.sh not found in ~/.dotfiles" >&2
+    exit 1
 fi
 
 # Install tpm (Tmux Plugin Manager)

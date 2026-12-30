@@ -19,6 +19,18 @@ case "$event" in
 esac
 
 clients_dir="${TMPDIR:-/tmp}/opencode-notifier-$(id -u)/clients"
+# A UID-only directory under /tmp can be pre-created by another local user.
+# Only trust the registry when this user owns it and it is not group/world writable.
+if [[ -d $clients_dir ]]; then
+  if [[ "$(uname -s)" == Darwin ]]; then
+    dir_owner="$(stat -f '%Su' "$clients_dir")"
+    dir_mode="$(stat -f '%Lp' "$clients_dir")"
+  else
+    dir_owner="$(stat -c '%U' "$clients_dir")"
+    dir_mode="$(stat -c '%a' "$clients_dir")"
+  fi
+  [[ $dir_owner == "$(id -un)" && $((8#$dir_mode & 022)) -eq 0 ]] || exit 0
+fi
 pid=$(python3 - "$clients_dir" "$session_id" <<'PY' 2>/dev/null || true
 import glob, json, os, sys
 clients_dir, session_id = sys.argv[1:]

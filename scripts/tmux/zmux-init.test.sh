@@ -379,10 +379,13 @@ RC_ZDOTDIR="$SOCKET_DIR/rc-zdotdir"
 mkdir -p "$RC_ZDOTDIR"
 printf 'export PATH="%q:$PATH"\n' "$RC_STUB_DIR" > "$RC_ZDOTDIR/.zshenv"
 
+RC_VAULT="$SOCKET_DIR/vault's"
+mkdir -p "$RC_VAULT"
+
 with_server "$TMUX_SERVER_RC" tmux new-session -d -s _RC_TEST_BOOT
 with_server "$TMUX_SERVER_RC" tmux set-environment -g PATH "$RC_STUB_DIR:$PATH"
 with_server "$TMUX_SERVER_RC" tmux set-environment -g ZDOTDIR "$RC_ZDOTDIR"
-with_server "$TMUX_SERVER_RC" env OBSIDIAN_VAULT_PATH="$CHOSEN_PROJECT" \
+with_server "$TMUX_SERVER_RC" env OBSIDIAN_VAULT_PATH="$RC_VAULT" \
     PATH="$RC_STUB_DIR:$PATH" bash "$INIT_SCRIPT" -n -w rc -a NONEXISTENT >/dev/null 2>&1
 with_server "$TMUX_SERVER_RC" tmux kill-session -t _RC_TEST_BOOT 2>/dev/null || true
 
@@ -394,16 +397,23 @@ else
     failures=$((failures + 1))
 fi
 rc_panes="$(with_server "$TMUX_SERVER_RC" tmux list-panes -t RC:2 -F '#{pane_current_path}')"
-if [[ $rc_panes == "$CHOSEN_PROJECT" ]]; then
-    printf 'PASS RC:2 has a single vault shell\n'
+if [[ $rc_panes == "$RC_VAULT" ]]; then
+    printf 'PASS RC:2 has a single vault shell with an apostrophe in its path\n'
 else
-    printf 'FAIL RC:2 expected one pane in [%s], got [%s]\n' "$CHOSEN_PROJECT" "$rc_panes" >&2
+    printf 'FAIL RC:2 expected one pane in [%s], got [%s]\n' "$RC_VAULT" "$rc_panes" >&2
     failures=$((failures + 1))
 fi
 if [[ ! -e $SOCKET_DIR/obsidian-launched ]]; then
     printf 'PASS RC does not launch obsidian automatically\n'
 else
     printf 'FAIL RC launched obsidian automatically\n' >&2
+    failures=$((failures + 1))
+fi
+if grep -qF 'git submodule update --init --recursive' "$INIT_SCRIPT" \
+    && ! grep -qF 'git submodule update --remote' "$INIT_SCRIPT"; then
+    printf 'PASS RC updates submodules at pinned commits\n'
+else
+    printf 'FAIL RC still advances submodule tips automatically\n' >&2
     failures=$((failures + 1))
 fi
 

@@ -58,7 +58,7 @@ end
 -- Build the ollama command with proper string formatting
 local function build_ollama_command(model, prompt)
   local escaped_prompt = escape_shell_arg(prompt)
-  return string.format("cat .git/COMMIT_EDITMSG | ollama run %s %s", model, escaped_prompt)
+  return string.format("cat .git/COMMIT_EDITMSG | ollama run %s %s", escape_shell_arg(model), escaped_prompt)
 end
 
 
@@ -93,8 +93,8 @@ function M.commit(opts)
     return false
   end
 
-  -- Stage all changes
-  local add_result = vim.fn.system("git add .")
+  -- Stage tracked changes only; never silently stage untracked files or secrets.
+  local add_result = vim.fn.system("git add -u")
   if vim.v.shell_error ~= 0 then
     vim.notify("Error staging changes: " .. add_result, vim.log.levels.ERROR)
     vim.cmd("cd " .. vim.fn.fnameescape(original_cwd)) -- Restore directory

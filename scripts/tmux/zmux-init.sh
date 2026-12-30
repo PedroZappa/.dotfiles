@@ -7,6 +7,16 @@ source ~/.dotfiles/scripts/colors.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHOOSE_PROJECT="$SCRIPT_DIR/choose-project.sh"
+
+# Quote a path for a shell command sent to a tmux pane via send-keys.
+zmux_quote() {
+    local s=$1 out=""
+    while [[ $s == *\'* ]]; do
+        out+="${s%%\'*}'\\''"
+        s=${s#*\'}
+    done
+    printf "'%s%s'" "$out" "$s"
+}
 STRUDEL_PROJECTS_ROOT="${REPOS:-$HOME/C0D3/}STRUDEL"
 
 # Workspace Configuration
@@ -258,11 +268,11 @@ create_rc_session() {
     tmux rename-window -t RC:1 '.dotfiles'
     tmux send-keys -t RC:1 'cd $HOME/.dotfiles' C-m
     tmux send-keys -t RC:1 'git pull' C-m
-    tmux send-keys -t RC:1 'git submodule update --remote --merge' C-m
-    
+    tmux send-keys -t RC:1 'git submodule update --init --recursive' C-m
+
     # Create obsidian RC window as a plain vault shell; launch the app by hand.
     tmux new-window -t RC:2 -n 'obsidian' -c "$OBSIDIAN_VAULT_PATH"
-    tmux send-keys -t RC:2 "cd '$OBSIDIAN_VAULT_PATH'" C-m
+    tmux send-keys -t RC:2 "cd $(zmux_quote "$OBSIDIAN_VAULT_PATH")" C-m
     if command -v eza &> /dev/null; then
         tmux send-keys -t RC:2 'eza -al' C-m
     else
@@ -276,7 +286,7 @@ create_rc_session() {
     # Create ztimer window when the project is available on this machine
     if [[ -n ${ZTIMER_PROJECT_PATH:-} && -d "$ZTIMER_PROJECT_PATH" ]]; then
         tmux new-window -t RC:5 -n 'ztimer' -c "$ZTIMER_PROJECT_PATH"
-        tmux send-keys -t RC:5 "cd '$ZTIMER_PROJECT_PATH'" C-m
+        tmux send-keys -t RC:5 "cd $(zmux_quote "$ZTIMER_PROJECT_PATH")" C-m
         if command -v eza &> /dev/null; then
             tmux send-keys -t RC:5 'eza -al' C-m
         else

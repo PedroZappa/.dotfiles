@@ -2,20 +2,14 @@
 
 # set -e
 
-###############################################################################
-# Colors
-###############################################################################
-
-if [ -d "$HOME/.dotfiles" ]; then
+# Load Colors from the local checkout; never fetch and execute remote shell code.
+if [ -f "$HOME/.dotfiles/scripts/colors.sh" ]; then
     source "$HOME/.dotfiles/scripts/colors.sh"
-else
-    if [ ! -f "$HOME/colors.sh" ]; then
-        echo "Colors script not found, downloading..."
-        wget -O "$HOME/colors.sh" \
-            https://raw.githubusercontent.com/PedroZappa/.dotfiles.min/refs/heads/main/scripts/colors.sh
-    fi
-
+elif [ -f "$HOME/colors.sh" ]; then
     source "$HOME/colors.sh"
+else
+    echo "Error: scripts/colors.sh not found in ~/.dotfiles" >&2
+    exit 1
 fi
 
 
