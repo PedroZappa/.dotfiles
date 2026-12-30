@@ -83,6 +83,21 @@ return {
             desc = "Get Config",
             action = ":lua Snacks.dashboard.pick('files', {cwd = vim.fn.stdpath('config')})",
           },
+          {
+            icon = " ",
+            key = "v",
+            desc = "Open Strudel Vault",
+            action = function()
+              local dir = vim.env.STRUDEL_VAULT_PATH
+                or vim.fn.expand("~/C0D3/STRUDEL/strudel.vault")
+              if vim.fn.isdirectory(dir) == 0 then
+                vim.notify("Strudel vault not found: " .. dir, vim.log.levels.ERROR)
+                return
+              end
+              vim.fn.chdir(dir)
+              Snacks.dashboard.pick("files", { cwd = dir })
+            end,
+          },
           { icon = "󰒲 ", key = "l", desc = "Get Lazy", action = ":Lazy", enabled = package.loaded.lazy ~= nil },
           { icon = " ", key = "m", desc = "Get Mason", action = ":Mason", enabled = package.loaded.lazy ~= nil },
           -- { icon = " ", key = "a", desc = "Get MCP-Hub", action = ":MCPHub", enabled = package.loaded.lazy ~= nil },
