@@ -16,6 +16,7 @@ OPCODE_AUDIT_RULES=(
   'private-key-header|-----BEGIN [A-Z ]*PRIVATE KEY-----'
   'password-literal|"password"[[:space:]]*:[[:space:]]*"[^"]+"'
   'secret-assignment|(api[_-]?key|token|secret)[[:space:]]*[:=][[:space:]]*[[:graph:]]{16,}'
+  'generic-key-assignment|(^|[[:space:]])(key|appid|passwd|pwd|credential)[[:space:]]*[:=][[:space:]]*[[:punct:]]?[A-Za-z0-9+/=_-]{24,}'
   'bearer-token|Bearer[[:space:]]+[A-Za-z0-9._-]{16,}'
 )
 
@@ -54,7 +55,7 @@ opencode_audit_staged() {
     for rule in "${OPCODE_AUDIT_RULES[@]}"; do
       label="${rule%%|*}"
       pat="${rule#*|}"
-      hits="$(grep -nE -- "$pat" "$blob" | cut -d: -f1 | head -5 || true)"
+      hits="$(grep -inE -- "$pat" "$blob" | cut -d: -f1 | head -5 || true)"
       for line in $hits; do
         printf 'FAIL suspected %s at %s:%s\n' "$label" "$path" "$line" >&2
         failures=$((failures + 1))

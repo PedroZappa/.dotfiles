@@ -31,7 +31,8 @@ fi
 autoload -Uz compinit
 zstyle ':completion:*' menu select
 zmodload zsh/complist
-fpath+=("$DOTFILES/completion_zsh" "$HOME/.zfunc" $fpath)
+fpath=("$DOTFILES/completion_zsh" "$HOME/.zfunc" $fpath)
+typeset -U fpath
 # Keep zap plugins' .zcompdump/.zsh_history out of $HOME.
 [[ -d "$XDG_CACHE_HOME/zsh" ]] || mkdir -p "$XDG_CACHE_HOME/zsh"
 ZDOTDIR="$XDG_CACHE_HOME/zsh"
@@ -46,7 +47,18 @@ if [[ -f "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh" ]]; then
   plug "zap-zsh/supercharge"
   plug "hlissner/zsh-autopair"
   plug "zsh-users/zsh-history-substring-search"
-  plug "MichaelAquilina/zsh-you-should-use"
+  # Only needed when a command is about to run; defer until the first preexec.
+  ysu_plugin="${XDG_DATA_HOME:-$HOME/.local/share}/zap/plugins/zsh-you-should-use/you-should-use.plugin.zsh"
+  if [[ -f $ysu_plugin ]]; then
+    autoload -Uz add-zsh-hook
+    _load_ysu() {
+      add-zsh-hook -d preexec _load_ysu
+      source "${XDG_DATA_HOME:-$HOME/.local/share}/zap/plugins/zsh-you-should-use/you-should-use.plugin.zsh"
+    }
+    add-zsh-hook preexec _load_ysu
+  else
+    plug "MichaelAquilina/zsh-you-should-use"
+  fi
   plug "zap-zsh/completions"
   plug "zap-zsh/sudo"
   plug "zap-zsh/web-search"
@@ -56,8 +68,8 @@ if [[ -f "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh" ]]; then
 fi
 
 # Zap's completion plugins call compinit and override history options; finalise
-# here with one cached dump and our XDG history settings (-C skips compaudit).
-compinit -C -d "$XDG_CACHE_HOME/zsh/.zshcompdump-$ZSH_VERSION"
+# here with one cached dump and our XDG history settings, keeping compaudit on.
+compinit -d "$XDG_CACHE_HOME/zsh/.zshcompdump-$ZSH_VERSION"
 _comp_options+=(globdots)
 # bun completions (needs compdef from compinit)
 [[ -s "$BUN_INSTALL/_bun" ]] && source "$BUN_INSTALL/_bun"
@@ -135,12 +147,12 @@ toppy() {
 # NixOS
 # Rebuild NixOS
 nixr () {
-  sudo nixos-rebuild switch --flake '.#znix'
+  sudo nixos-rebuild switch --flake "$HOME/.dotfiles/nixos#znix"
 }
 # Rebuild w/ Debug traces
 nixdbg() {
   echo "${GREEN}Rebuilding NixOS from Flake${NC} ${CWD}"
-  sudo nixos-rebuild switch --flake '.#' --show-trace --print-build-logs --verbose || return 1
+  sudo nixos-rebuild switch --flake "$HOME/.dotfiles/nixos#" --show-trace --print-build-logs --verbose || return 1
   ~/.dotfiles/nixos/result/activate
 }
 # nix-collect-garbage -> Removes undeclared packaged/deps and symliks
@@ -154,7 +166,7 @@ alias ccw='cc -Wall -Wextra -Werror -g'
 
 # Neovim
 alias v='nvim'
-alias sv='sudo -E nvim'
+alias sv='sudo nvim'
 alias vc='vim'
 alias nvc='cd $HOME/.config/nvim && nvim'
 alias clear_nvim='rm -rf ~/.local/share/nvim'

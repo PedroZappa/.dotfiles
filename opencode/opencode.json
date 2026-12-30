@@ -4,7 +4,17 @@
   "default_agent": "build",
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
-    { "action": "provider.use", "resource": "opencode-go", "effect": "allow" }
+    { "action": "provider.use", "resource": "opencode-go", "effect": "allow" },
+    { "action": "tool.use", "resource": "read:*/.config/opencode/service.json", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.config/opencode/opencode-notifier*.json", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.local/share/opencode/auth.json", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.local/share/opencode/opencode.db*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.gitconfig.local", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.zshrc", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.config/opencode/opencode.json", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.git/hooks/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.git/modules/*/hooks/*", "effect": "deny" }
   ],
   "agents": {
     "plan": {
@@ -69,9 +79,14 @@
       "effect": "allow"
     },
     {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
       "action": "shell",
       "resource": "*",
-      "effect": "allow"
+      "effect": "ask"
     },
     {
       "action": "shell",

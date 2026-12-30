@@ -1,6 +1,6 @@
 return {
   "folke/noice.nvim",
-  event = "VeryLazy",
+  cmd = { "Noice", "Messages", "NoiceDismiss", "NoiceHide" },
   opts = {
     -- add any options here
   },

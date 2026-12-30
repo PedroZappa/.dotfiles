@@ -5,6 +5,7 @@ local features = require("zedro.features")
 return {
   "j-hui/fidget.nvim",
   enabled = features.fidget,
+  event = "VeryLazy",
   opts = {
     -- options
   },

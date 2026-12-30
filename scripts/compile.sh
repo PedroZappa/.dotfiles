@@ -51,6 +51,29 @@ textype() { \
 		$command --output-directory="${textarget%/*}" "${textarget%.*}"
 }
 
+# Run a shebang interpreter without evaluating arbitrary shebang text.
+run_shebang() {
+    line="$(sed -n '1s/^#![[:space:]]*//p' "$1")"
+    set -- $line
+    [ $# -gt 0 ] || return 1
+    case $1 in
+        */env)
+            [ $# -ge 2 ] || return 1
+            cmd=$2
+            ;;
+        /*) cmd=$1 ;;
+        *) return 1 ;;
+    esac
+    case $cmd in
+        *[!A-Za-z0-9._/-]*) return 1 ;;
+    esac
+    case $cmd in
+        /*) [ -x "$cmd" ] || return 1 ;;
+        *) cmd="$(command -v "$cmd" 2>/dev/null)" || return 1 ;;
+    esac
+    "$cmd" "$file"
+}
+
 # Compiling files by extension
 case "$ext" in
 	# Keep these cases in alphabetical order.
@@ -59,7 +82,7 @@ case "$ext" in
 	cpp) g++ "$file" -o "$base" && "$base" ;;
 	cs) mcs "$file" && mono "$base".exe ;;
 	go) go run "$file" ;;
-	h) sudo make install ;;
+	h) printf 'compile: header install requires an explicit make command\n' >&2; exit 1 ;;
 	java) javac -d classes "$file" && java -cp classes "${1%.*}" ;;
 	m) octave "$file" ;;
 	md)	if  [ -x "$(command -v lowdown)" ]; then
@@ -79,5 +102,5 @@ case "$ext" in
 	scad) openscad -o "$base".stl "$file" ;;
 	sent) setsid -f sent "$file" 2>/dev/null ;;
 	tex) textype "$file" ;;
-	*) sed -n '/^#!/s/^#!//p; q' "$file" | xargs -r -I % "$file" ;;
+	*) run_shebang "$file" || { printf 'compile: no safe interpreter for %s\n' "$file" >&2; exit 1; } ;;
 esac

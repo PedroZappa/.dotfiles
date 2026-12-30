@@ -105,11 +105,16 @@ printf '%s\n' "$pins" > "$work/pins.tsv"
 
 # Fetch published versions concurrently with bounded parallelism.
 printf '%s\n' "$pins" | cut -f1 | sed 's|^@strudel/||' | sort -u |
-  xargs -P 8 -I{} sh -c '
+  grep -E '^[A-Za-z0-9._-]+$' |
+  xargs -P 8 -n1 sh -c '
     set -e
-    version=$(curl -fsSL --connect-timeout 10 --max-time 30 "https://registry.npmjs.org/@strudel/{}/latest" | jq -er ".version")
-    printf "@strudel/%s\t%s\n" "{}" "$version"
-  ' > "$work/versions.tsv"
+    name=$1
+    case $name in
+      ""|*[!A-Za-z0-9._-]*) exit 0 ;;
+    esac
+    version=$(curl -fsSL --connect-timeout 10 --max-time 30 "https://registry.npmjs.org/@strudel/$name/latest" | jq -er ".version")
+    printf "@strudel/%s\t%s\n" "$name" "$version"
+  ' _ > "$work/versions.tsv"
 
 if grep -qEv '^@strudel/[^[:space:]]+[[:space:]]+[^[:space:]]+$' "$work/versions.tsv"; then
   printf 'strudel-updates: unexpected version response\n' >&2

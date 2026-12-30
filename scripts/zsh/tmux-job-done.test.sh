@@ -53,6 +53,17 @@ def sh(*args):
 def job_done(window):
     return sh('display-message', '-p', '-t', f'test:{window}', '#{@job_done}').strip()
 
+def pane_cmd():
+    return sh('display-message', '-p', '-t', 'test:2', '#{pane_current_command}').strip()
+
+def wait_for(pred, timeout=2.0, interval=0.05):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if pred():
+            return True
+        time.sleep(interval)
+    return False
+
 def check(name, ok, detail=''):
     global failures
     if ok:
@@ -62,20 +73,22 @@ def check(name, ok, detail=''):
         failures += 1
 
 try:
-    time.sleep(1.0)
+    time.sleep(0.3)
     sh('select-window', '-t', 'test:1')
     drain()
 
     # Quick command in an inactive window must not mark the tab.
     sh('send-keys', '-l', '-t', 'test:2', 'echo quick')
     sh('send-keys', '-t', 'test:2', 'Enter')
-    time.sleep(0.5)
+    wait_for(lambda: pane_cmd() == 'zsh', timeout=1.0)
+    time.sleep(0.1)
     check('quick command does not mark tab', job_done(2) == '', f'@job_done={job_done(2)}')
 
     # Successful long command in an inactive window marks it green with ✓.
-    sh('send-keys', '-l', '-t', 'test:2', 'sleep 2')
+    sh('send-keys', '-l', '-t', 'test:2', 'sleep 1.1')
     sh('send-keys', '-t', 'test:2', 'Enter')
-    time.sleep(2.8)
+    wait_for(lambda: job_done(2) == 'green', timeout=2.0)
+    time.sleep(0.1)
     before = drain()
     check('success marks @job_done=green', job_done(2) == 'green', f'@job_done={job_done(2)}')
     check('success tab renders green', b'\x1b[42m' in before, 'no green bg in status line')
@@ -83,7 +96,8 @@ try:
 
     # Selecting the window clears the marker and restores normal color.
     sh('select-window', '-t', 'test:2')
-    time.sleep(0.6)
+    wait_for(lambda: job_done(2) == '', timeout=1.0)
+    time.sleep(0.1)
     after = drain()
     check('selecting window clears @job_done', job_done(2) == '', f'@job_done={job_done(2)}')
     check('selected tab restores normal color',
@@ -92,24 +106,26 @@ try:
 
     # Failed long command in an inactive window marks it red with ✗.
     sh('select-window', '-t', 'test:1')
-    time.sleep(0.2)
-    sh('send-keys', '-l', '-t', 'test:2', 'sleep 2; false')
+    sh('send-keys', '-l', '-t', 'test:2', 'sleep 1.1; false')
     sh('send-keys', '-t', 'test:2', 'Enter')
-    time.sleep(2.8)
+    wait_for(lambda: job_done(2) == 'red', timeout=2.0)
+    time.sleep(0.1)
     failed = drain()
     check('failure marks @job_done=red', job_done(2) == 'red', f'@job_done={job_done(2)}')
     check('failure tab renders red', b'\x1b[41m' in failed, 'no red bg in status line')
     check('failure tab shows ✗', '✗'.encode() in failed, 'no ✗ in status line')
 
     sh('select-window', '-t', 'test:2')
-    time.sleep(0.6)
+    wait_for(lambda: job_done(2) == '', timeout=1.0)
+    time.sleep(0.1)
     drain()
     check('selecting failed window clears @job_done', job_done(2) == '', f'@job_done={job_done(2)}')
 
     # Long command in the active window does not mark the tab.
-    sh('send-keys', '-l', '-t', 'test:2', 'sleep 2')
+    sh('send-keys', '-l', '-t', 'test:2', 'sleep 1.1')
     sh('send-keys', '-t', 'test:2', 'Enter')
-    time.sleep(2.8)
+    wait_for(lambda: pane_cmd() == 'zsh', timeout=2.0)
+    time.sleep(0.1)
     drain()
     check('finished job in active window does not mark tab',
           job_done(2) == '', f'@job_done={job_done(2)}')

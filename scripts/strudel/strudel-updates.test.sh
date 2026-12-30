@@ -128,4 +128,11 @@ check 'failed npm fetch aborts instead of writing bad state' \
 check 'zshrc exposes the strudel-updates command' \
   'grep -qF "alias strudel-updates=" "$DOTFILES/.zshrc"'
 
+# A dependency name with shell metacharacters must never reach sh -c.
+printf '{"dependencies": {"@strudel/core": "1.3.0", "@strudel/x; touch %s/injected": "1.0.0"}}\n' "$tmp" \
+  > "$tmp/projects/lib/package.json"
+out="$(run)"
+check 'malicious package name is ignored without executing shell' \
+  '[[ ! -e "$tmp/injected" && "$out" != *"@strudel/touch"* && "$out" != *"@strudel/x"* ]]'
+
 exit "$failures"
