@@ -74,6 +74,9 @@ setopt HIST_IGNORE_SPACE EXTENDED_HISTORY SHARE_HISTORY
  alias zmux=~/.dotfiles/scripts/tmux/zmux-init.sh
  alias xmux=~/.dotfiles/scripts/tmux/zmux-kill.sh
  source ~/.dotfiles/scripts/zsh/tmux-job-done.zsh
+
+ # Check upstream official Strudel packages for updates
+ alias strudel-updates="$DOTFILES/scripts/strudel/strudel-updates.sh"
  
  # Screen Recording
  # kill simplescreenrecorder
