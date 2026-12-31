@@ -1,7 +1,7 @@
 # # Ghostty Config
 title = 
 
-# Theme
+# Palette generated from colors/zedro-dracula.toml (see scripts/colors/generate.py).
 # ghostty +list-themes
 theme = Dracula
 fullscreen = false
@@ -11,7 +11,25 @@ background-opacity = 0.9
 background-opacity-cells = true
 background-blur = true
 background = #000000
-foreground = #ffffff
+foreground = #F8F8F2
+selection-background = #44475A
+selection-foreground = #FFFFFF
+palette = 0=#21222C
+palette = 1=#FF5555
+palette = 2=#50FA7B
+palette = 3=#F1FA8C
+palette = 4=#BD93F9
+palette = 5=#FF79C6
+palette = 6=#8BE9FD
+palette = 7=#F8F8F2
+palette = 8=#6272A4
+palette = 9=#FF6E6E
+palette = 10=#69FF94
+palette = 11=#FFFFA5
+palette = 12=#D6ACFF
+palette = 13=#FF92DF
+palette = 14=#A4FFFF
+palette = 15=#FFFFFF
 
 # Get All available fonts
 # ghostty +list-fonts
@@ -26,7 +44,7 @@ mouse-hide-while-typing = true
 copy-on-select = clipboard
 
 # Cursor
-cursor-color = #00FF00
+cursor-color = #14FA4E
 cursor-style = bar
 cursor-style-blink = true
 

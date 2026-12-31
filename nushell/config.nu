@@ -6,6 +6,8 @@
 # https://www.nushell.sh/book/coloring_and_theming.html
 # And here is the theme collection
 # https://github.com/nushell/nu_scripts/tree/main/themes
+# Named ANSI colors below take their RGB values from the terminal palette in
+# colors/zedro-dracula.toml (Zedro Dracula).
 let dark_theme = {
     # color for nushell primitives
     separator: white

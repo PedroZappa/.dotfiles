@@ -11,9 +11,10 @@ return {
     local is_picking_close = require('cokeline.mappings').is_picking_close
     -- Colors
     local get_hex = require('cokeline.hlgroups').get_hl_attr
-    local purple = '#854dff'
-    local green = '#50fa7b'
-    local yellow = '#F1FA8C'
+    local palette = require('zedro.palette')
+    local purple = palette.accent.purple_soft
+    local green = palette.base.green
+    local yellow = palette.base.yellow
 
     -- Function to get diagnostic severity for a buffer
     local get_max_diagnostic_severity = function(buffer)
@@ -133,10 +134,5 @@ return {
         },
       },
     })
-
-    -- Mappings
-    vim.keymap.set("n", "<leader>bp", function()
-      require('cokeline.mappings').pick("focus")
-    end, { desc = "Pick a buffer to focus" })
   end,
 }

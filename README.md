@@ -43,8 +43,33 @@ machine-local (Homebrew/Rust setup).
 #### Run regression checks
 
 ```sh
-make check   # runs scripts/*/*.test.sh, OpenCode secret/memory audits, and git diff --check
+make check   # runs scripts/*/*.test.sh, color drift checks, OpenCode secret/memory audits, and git diff --check
 ```
+
+#### Global color scheme (Zedro Dracula)
+
+`colors/zedro-dracula.toml` is the single source of truth for every color in
+this repo. It captures the Dracula base palette, the black-surface/neon UI
+accents from Neovim, and the 16 ANSI terminal colors. Templates live in
+`colors/templates/`; `scripts/colors/generate.py` renders them into:
+
+- `scripts/colors.sh` (exported `ZD_*` tokens + truecolor legacy ANSI variables)
+- `nvim/lua/zedro/palette.lua` (consumed by `dracula.lua` and other UI plugins)
+- `scripts/opencode/wizard-colors.mjs` (ANSI helper output)
+- `kitty/dracula.conf`, `kitty/diff.conf`, `hypr/colors/dracula.conf`
+- `ghostty/config`, `btop/themes/zedro-dracula.theme`, `zed/themes/dracula.json`
+- `waybar/style.css`, `eww/eww.scss`, `gtk/gtk-{3,4}.0/gtk.css`, `fuzzel.ini`, `fuzzel/fuzzel.ini`
+
+```sh
+make colors        # regenerate after editing colors/zedro-dracula.toml
+make check-colors  # fail on drift or off-palette hex literals
+```
+
+Hand-synced configs (`starship.toml`, `kitty/kitty.conf`, `scripts/tmux/choose-project.sh`)
+and named-color consumers (`tmux`, `nushell`, `weechat`, `mc`, `bat`, `spotify-player`)
+inherit their palette from the generated ANSI 16 map. `make check` runs
+`scripts/colors/colors.test.sh`, which fails on any off-palette hex literal in
+active configs.
 
 ___
 
@@ -151,7 +176,7 @@ ln -s ~/.dotfiles/kitty/kitty.conf ~/.config/kitty/kitty.conf
 # Add kitty to path
 sudo ln -s ~/.local/kitty.app/bin/kitty /usr/local/bin/
 
-# kitty dracula theme
+# kitty dracula theme (generated from colors/zedro-dracula.toml)
 ln -s ~/.dotfiles/kitty/dracula.conf ~/.config/kitty/dracula.conf
 ln -s ~/.dotfiles/kitty/diff.conf ~/.config/kitty/diff.conf
 

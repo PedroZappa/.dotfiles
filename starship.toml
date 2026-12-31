@@ -1,3 +1,5 @@
+# Colors derived from colors/zedro-dracula.toml (Zedro Dracula).
+# Regenerate/adjust the palette there and keep these hex values in sync.
 # Get editor completions based on the config schema
 "$schema" = 'https://starship.rs/config-schema.json'
 
@@ -18,7 +20,7 @@ scan_timeout = 77
 [localip]
 ssh_only = true
 format = '[$localipv4]($style) '
-style = "bold dimmed white"
+style = "bold dimmed #F8F8F2"
 disabled = false
 
 [battery]
@@ -28,46 +30,46 @@ discharging_symbol = "⚡"
 
 [[battery.display]]
 threshold = 30
-style = "bold red"
+style = "bold #FF5555"
 
 [character]
 format = "$symbol "
-error_symbol = "[❭](bold red)"
-success_symbol = "[❭](bold yellow)"
-vimcmd_symbol = "[❭ ](bold green)"
-vimcmd_replace_one_symbol = "[❭ ](bold purple)"
-vimcmd_replace_symbol = "[❭ ](bold purple)"
-vimcmd_visual_symbol = "[❭ ](bold yellow)"
+error_symbol = "[❭](bold #FF5555)"
+success_symbol = "[❭](bold #F1FA8C)"
+vimcmd_symbol = "[❭ ](bold #50FA7B)"
+vimcmd_replace_one_symbol = "[❭ ](bold #BD93F9)"
+vimcmd_replace_symbol = "[❭ ](bold #BD93F9)"
+vimcmd_visual_symbol = "[❭ ](bold #F1FA8C)"
 
 [directory]
 read_only = " 󰌾"
 truncate_to_repo = true
-style = "bold cyan underline"
+style = "bold #8BE9FD underline"
 truncation_length = 4
 truncation_symbol = "../"
 format = "[$path]($style)[$lock_symbol]($lock_style) "
 
 [git_branch]
 symbol = " "
-style = "bold purple"
-format = "[on](bold dimmed white)[ ⟪ ](bold green)[$symbol$branch(:$remote_branch)]($style)[ ⟫ ](bold green)"
+style = "bold #BD93F9"
+format = "[on](bold dimmed #F8F8F2)[ ⟪ ](bold #50FA7B)[$symbol$branch(:$remote_branch)]($style)[ ⟫ ](bold #50FA7B)"
 
 [git_commit]
 commit_hash_length = 7
 tag_symbol = '🔖 '
 format = '[\($hash$tag\)]($style) '
-style = "bold yellow"
+style = "bold #F1FA8C"
 only_detached = true
 disabled = false
 
 [git_state]
 # format = '([\[$conflicted$renamed$modified$staged$behind$deleted\]]($style) )'
 format = '\([$state( $progress_current/$progress_total)]($style)\) '
-cherry_pick = '[🍒 PICKING](bold red)'
-merge = '[󰘭 MERGING](bold red)'
-rebase = '[󰘭 REBASING](bold red)'
-revert = '[⎌ REVERTING](bold red)'
-bisect = '[󰃻 BISECTING](bold red)'
+cherry_pick = '[🍒 PICKING](bold #FF5555)'
+merge = '[󰘭 MERGING](bold #FF5555)'
+rebase = '[󰘭 REBASING](bold #FF5555)'
+revert = '[⎌ REVERTING](bold #FF5555)'
+bisect = '[󰃻 BISECTING](bold #FF5555)'
 disabled = false
 
 [git_status]
@@ -80,7 +82,7 @@ up_to_date = '✓'
 untracked = '🤷'
 stashed = '📦'
 modified = '📝'
-staged = '[++\($count\)](bold yellow)'
+staged = '[++\($count\)](bold #F1FA8C)'
 renamed = '👅'
 deleted = ''
  
@@ -92,13 +94,13 @@ zsh_indicator = ''
 powershell_indicator = '_'
 cmd_indicator = ''
 unknown_indicator = '?sh'
-style = 'bold yellow'
+style = 'bold #F1FA8C'
 disabled = false
 
 [shlvl]
 disabled = false
 format = '[$symbol$shlvl]($style)'
-style = 'bold green'
+style = 'bold #50FA7B'
 repeat = true
 symbol = '❯'
 repeat_offset = 1
@@ -106,19 +108,19 @@ threshold = 0
 
 [cmd_duration]
 min_time = 100  # miliseconds
-format = "[](bold cyan) [took](bold dimmed white) [$duration]($style) "
-style = "bold yellow"
+format = "[](bold #8BE9FD) [took](bold dimmed #F8F8F2) [$duration]($style) "
+style = "bold #F1FA8C"
 disabled = false
 
 [status]
 format = ' [$symbol$int $signal_name]($style) '
-pipestatus_format = '[\[$pipestatus\] => [$symbol$int$common_meaning$signal_name$maybe_int]($style)](bold cyan) '
-pipestatus_separator = '[|](bold cyan)'
-style = 'fg:yellow'
-symbol = '[](bold red) '
+pipestatus_format = '[\[$pipestatus\] => [$symbol$int$common_meaning$signal_name$maybe_int]($style)](bold #8BE9FD) '
+pipestatus_separator = '[|](bold #8BE9FD)'
+style = 'fg:#F1FA8C'
+symbol = '[](bold #FF5555) '
 success_symbol = ' '
-not_found_symbol = '[](bold red) '
-sigint_symbol = '[](bold red)  '
+not_found_symbol = '[](bold #FF5555) '
+sigint_symbol = '[](bold #FF5555)  '
 signal_symbol = '󱐌 '
 recognize_signal_code = true
 map_symbol = true
@@ -128,13 +130,13 @@ disabled = false
 [hostname]
 ssh_symbol = " "
 ssh_only = false
-format = '[\[](bold green)[$hostname]($style)[\]](bold green)'
+format = '[\[](bold #50FA7B)[$hostname]($style)[\]](bold #50FA7B)'
 trim_at = "-"
-style = "bold yellow"
+style = "bold #F1FA8C"
 disabled = false
 
 [username]
-format = '[\[](bold green)[$user]($style)[\]](bold green)'
+format = '[\[](bold #50FA7B)[$user]($style)[\]](bold #50FA7B)'
 style_user = "bold blue"
 style_root = 'black bold'
 disabled = false
@@ -142,17 +144,17 @@ show_always = true
 
 [os]
 format = "[$symbol]($style)"
-style = "bold dimmed white"
+style = "bold dimmed #F8F8F2"
 disabled = false
 
 [sudo]
 symbol = "👩🏻‍💻 "
-style = "bold dimmed white"
+style = "bold dimmed #F8F8F2"
 disabled = false
 
 [jobs]
 format = '[$symbol$number]($style)'
-style = "bold purple"
+style = "bold #BD93F9"
 symbol = '✦'
 number_threshold = 2
 symbol_threshold = 0
@@ -160,7 +162,7 @@ symbol_threshold = 0
 [time]
 time_format = "%T"
 format = "[󱫫 $time]($style)"
-style = "bold green"
+style = "bold #50FA7B"
 disabled = false
 
 [aws]
@@ -171,7 +173,7 @@ symbol = " "
 
 [c]
 symbol = " "
-format = '[via](bold dimmed white) [$symbol$name $version]($style) '
+format = '[via](bold dimmed #F8F8F2) [$symbol$name $version]($style) '
 commands = [[ 'cc', '--version' ], [ 'gcc', '--version' ], [ 'clang', '--version' ]]
 
 [conda]
@@ -185,7 +187,7 @@ symbol = " "
 
 [custom.dockerfile]
 detect_files = ["Dockerfile"] # can specify filters but wildcards are not supported
-format = "[ 🐋](blue bold)"
+format = "[ 🐋](#BD93F9 bold)"
 symbol = "🐋"
 
 [elixir]
@@ -232,11 +234,11 @@ symbol = "󰆥 "
 
 [nix_shell]
 symbol = "  "
-impure_msg = '[💩](bold red)'
-pure_msg = '[😇](bold green)'
-unknown_msg = '[unknown](bold yellow)'
-format = 'via [$symbol$state( \($name\))](bold blue) '
-style = 'bold blue'
+impure_msg = '[💩](bold #FF5555)'
+pure_msg = '[😇](bold #50FA7B)'
+unknown_msg = '[unknown](bold #F1FA8C)'
+format = 'via [$symbol$state( \($name\))](bold #BD93F9) '
+style = 'bold #BD93F9'
 disabled = false
 # heuristic = true
 
@@ -281,7 +283,7 @@ RedHatEnterprise = " "
 Redox = "󰀘 "
 Solus = "󰠳 "
 SUSE = " "
-Ubuntu = "[](bold red)"
+Ubuntu = "[](bold #FF5555)"
 Unknown = " "
 Windows = "󰍲 "
 
@@ -301,7 +303,7 @@ detect_files = ['.python-version', 'Pipfile', '__init__.py', 'pyproject.toml', '
 detect_folders = []
 pyenv_version_name = true
 pyenv_prefix = ""
-style = "bold yellow"
+style = "bold #F1FA8C"
 
 [rlang]
 symbol = "󰟔 "
@@ -318,19 +320,19 @@ symbol = " "
 [custom.valgrind]
 when  = "pgrep -x valgrind.bin >/dev/null 2>&1"
 command = "~/.dotfiles/scripts/starship/valgrind-pid.sh"
-format = "[⟪ ](bold red)[$symbol]($style) [$output](dimmed underline)[ ⟫](bold red) "
-style = "dimmed white"
+format = "[⟪ ](bold #FF5555)[$symbol]($style) [$output](dimmed underline)[ ⟫](bold #FF5555) "
+style = "dimmed #F8F8F2"
 symbol = "󱗀"
 
 # kubernetes
 [kubernetes]
 symbol = "⛵ "
-style = "bold dimmed green"
+style = "bold dimmed #50FA7B"
 disabled = false
 
 # [custom.minitalk]
 # when  = "pidof server"
 # command = "~/.dotfiles/scripts/starship/minitalk-pid.sh"
-# format = "[⟪ ](bold red)[$symbol]($style) [$output](dimmed underline)[ ⟫](bold red) "
-# style = "dimmed white"
+# format = "[⟪ ](bold #FF5555)[$symbol]($style) [$output](dimmed underline)[ ⟫](bold #FF5555) "
+# style = "dimmed #F8F8F2"
 # symbol = "󰏶"

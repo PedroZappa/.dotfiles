@@ -66,15 +66,18 @@ return {
       end,
     }
 
+    local palette = require("zedro.palette")
+    local b, a = palette.base, palette.accent
+
     -- stylua: ignore
     local colors = {
-      blue   = '#80a0ff',
-      cyan   = '#79dac8',
-      black  = '#080808',
-      white  = '#c6c6c6',
-      red    = '#ff5189',
-      violet = '#d183e8',
-      grey   = '#303030',
+      blue   = b.purple,
+      cyan   = b.cyan,
+      black  = a.surface,
+      white  = b.fg,
+      red    = b.red,
+      violet = a.purple,
+      grey   = a.selection,
     }
 
     local bubbles_theme = {
@@ -84,14 +87,14 @@ return {
         c = { fg = colors.white },
       },
 
-      insert = { a = { fg = colors.black, bg = colors.blue } },
-      visual = { a = { fg = colors.black, bg = colors.cyan } },
+      insert = { a = { fg = colors.black, bg = a.green } },
+      visual = { a = { fg = colors.black, bg = b.pink } },
       replace = { a = { fg = colors.black, bg = colors.red } },
 
       inactive = {
-        a = { fg = colors.white, bg = colors.black },
-        b = { fg = colors.white, bg = colors.black },
-        c = { fg = colors.white },
+        a = { fg = b.white, bg = colors.black },
+        b = { fg = b.white, bg = colors.black },
+        c = { fg = b.white },
       },
     }
 
@@ -127,10 +130,10 @@ return {
           {
             require("noice").api.statusline.mode.get,
             cond = require("noice").api.statusline.mode.has,
-            color = { fg = "#ff9e64" },
+            color = { fg = b.orange },
           },
-          { virtual_env, color = { fg = "#e8eb34" } },
-          { nix_shell,   color = { fg = "#7ab0df" } },
+          { virtual_env, color = { fg = a.yellow } },
+          { nix_shell,   color = { fg = b.cyan } },
           ollama_component,
           {
             "lsp_status",
@@ -152,7 +155,7 @@ return {
           {
             lazy_status.updates,
             cond = lazy_status.has_updates,
-            color = { fg = "#ff9e64" },
+            color = { fg = b.orange },
           },
           { "encoding" },
           { "fileformat" },
@@ -168,13 +171,13 @@ return {
           {
             "filename",
             path = 1, -- 0: Just the filename
-            color = { fg = "#111111" },
+            color = { fg = a.surface },
           },
         },
         lualine_x = {
           {
             "location",
-            color = { fg = "#111111" },
+            color = { fg = a.surface },
           },
         },
         lualine_y = {},

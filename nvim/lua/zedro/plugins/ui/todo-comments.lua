@@ -44,12 +44,12 @@ return {
 		-- list of named colors where we try to extract the guifg from the
 		-- list of highlight groups or use the hex color if hl not found as a fallback
 		colors = {
-			error = { "DiagnosticError", "ErrorMsg", "#DC2626" },
-			warning = { "DiagnosticWarn", "WarningMsg", "#FBBF24" },
-			info = { "DiagnosticInfo", "#2563EB" },
-			hint = { "DiagnosticHint", "#10B981" },
-			default = { "Identifier", "#7C3AED" },
-			test = { "Identifier", "#FF00FF" }
+			error = { "DiagnosticError", "ErrorMsg", require("zedro.palette").base.red },
+			warning = { "DiagnosticWarn", "WarningMsg", require("zedro.palette").base.orange },
+			info = { "DiagnosticInfo", require("zedro.palette").base.cyan },
+			hint = { "DiagnosticHint", require("zedro.palette").base.green },
+			default = { "Identifier", require("zedro.palette").base.purple },
+			test = { "Identifier", require("zedro.palette").base.pink }
 		},
 		search = {
 			command = "rg",
@@ -66,12 +66,4 @@ return {
 			-- pattern = [[\b(KEYWORDS)\b]], -- match without the extra colon. You'll likely get false positives
 		},
 	},
-	vim.keymap.set("n", "]t", function()
-		require("todo-comments").jump_next()
-	end, { desc = "Next todo comment" }),
-
-	vim.keymap.set("n", "[t", function()
-		require("todo-comments").jump_prev()
-	end, { desc = "Previous todo comment" }),
-
 }

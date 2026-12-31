@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# Regression checks for the global Zedro Dracula palette and its consumers.
+# Every color literal in active configs must come from colors/zedro-dracula.toml,
+# and every generated file must match the output of scripts/colors/generate.py.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+
+pass() { printf 'PASS %s\n' "$*"; }
+fail() { printf 'FAIL %s\n' "$*" >&2; exit 1; }
+
+# 1. Generated files must be in sync with the TOML palette.
+python3 scripts/colors/generate.py --check >/dev/null || fail 'generated color configs have drifted'
+pass 'generated configs match colors/zedro-dracula.toml'
+
+# 2. Palette completeness and hex validity.
+python3 - <<'PY' || fail 'palette validation failed'
+import re, tomllib
+from pathlib import Path
+p = tomllib.loads(Path('colors/zedro-dracula.toml').read_text())
+required = {
+    'base': {'bg', 'fg', 'selection', 'comment', 'red', 'orange', 'yellow',
+             'green', 'purple', 'cyan', 'pink', 'bright_red', 'bright_green',
+             'bright_yellow', 'bright_blue', 'bright_magenta', 'bright_cyan',
+             'bright_white', 'menu', 'visual', 'gutter_fg', 'nontext',
+             'white', 'black'},
+    'accent': {'surface', 'surface_alt', 'green', 'green_search', 'purple',
+               'purple_soft', 'yellow', 'yellow_alt', 'selection', 'cursor',
+               'tab_active_bg', 'tab_inactive_bg'},
+    'ansi': {'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan',
+             'white', 'bright_black', 'bright_red', 'bright_green',
+             'bright_yellow', 'bright_blue', 'bright_magenta', 'bright_cyan',
+             'bright_white'},
+}
+hex_re = re.compile(r'#[0-9A-F]{6}\Z')
+for group, names in required.items():
+    assert set(p[group]) == names, f'unexpected keys in [{group}]'
+    for name, value in p[group].items():
+        assert hex_re.fullmatch(value), f'invalid color {group}.{name}={value!r}'
+print('palette tokens valid')
+PY
+pass 'palette TOML has the complete Dracula + accent + ANSI 16 set'
+
+# 3. Every active config's hex colors belong to the palette.
+python3 - <<'PY' || fail 'off-palette color literal found'
+import re, tomllib, sys
+from pathlib import Path
+p = tomllib.loads(Path('colors/zedro-dracula.toml').read_text())
+allowed = {v.upper() for group in p.values() for v in group.values()}
+files = [
+    'starship.toml', 'kitty/kitty.conf', 'kitty/dracula.conf', 'kitty/diff.conf',
+    'ghostty/config', 'hypr/hyprland.conf', 'hypr/colors/dracula.conf',
+    'waybar/style.css', 'eww/eww.scss', 'zed/themes/dracula.json',
+    'btop/themes/zedro-dracula.theme', 'fuzzel.ini', 'fuzzel/fuzzel.ini',
+    'scripts/tmux/choose-project.sh', 'scripts/colors.sh',
+]
+hex_re = re.compile(r'#([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?(?!\w)')
+bare_re = re.compile(r'(?<![A-Za-z0-9_#])[0-9A-Fa-f]{8}(?![A-Za-z0-9_])')
+rgba_re = re.compile(r'rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,')
+allowed_rgb = {
+    tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for v in allowed
+}
+bad = []
+for rel in files:
+    for lineno, line in enumerate(Path(rel).read_text().splitlines(), 1):
+        s = line.strip()
+        if s.startswith(('#', '//', ';')):
+            continue
+        for m in hex_re.finditer(line):
+            color = '#' + m.group(1).upper()
+            if color not in allowed:
+                bad.append(f'{rel}:{lineno} {m.group(0)} (expected one of {sorted(allowed)})')
+        # Formats whose hex literals must carry a leading '#'.
+        if rel.startswith(('fuzzel', 'waybar/', 'zed/')):
+            for m in bare_re.finditer(line):
+                bad.append(f'{rel}:{lineno} missing # on {m.group(0)}')
+        # CSS rgba() needs comma-separated numeric RGB channels from the palette.
+        if rel.endswith('.css') and 'rgba(' in line:
+            matches = list(rgba_re.finditer(line))
+            if not matches:
+                bad.append(f'{rel}:{lineno} invalid rgba() syntax: {s}')
+            for m in matches:
+                if tuple(int(x) for x in m.groups()) not in allowed_rgb:
+                    bad.append(f'{rel}:{lineno} off-palette rgba({",".join(m.groups())})')
+if bad:
+    print('\n'.join(bad[:20]), file=sys.stderr)
+    sys.exit(1)
+print(f'{len(files)} active configs use only palette colors')
+PY
+pass 'active configs contain only palette hex colors'
+
+# 4. Shell palette: valid bash, exported hex tokens, truecolor legacy variables.
+bash -n scripts/colors.sh || fail 'scripts/colors.sh is not valid bash'
+SHELL_CHECK="$(bash -c 'source scripts/colors.sh; printf "%s|%s|%s|%s" "$ZD_BG" "$ZD_ACCENT_SURFACE" "$PRP" "$ZD_GREEN"')" || fail 'sourcing scripts/colors.sh failed'
+[[ "$SHELL_CHECK" == '#282A36|#000000|'"$(printf '\033[38;2;132;38;255m')"'|#34EB43' ]] \
+  || fail "shell palette mismatch: $SHELL_CHECK"
+pass 'scripts/colors.sh exports palette hex and Dracula ANSI variables'
+
+# 5. Node ANSI helpers match the palette ANSI map.
+node --check scripts/opencode/wizard-colors.mjs || fail 'wizard-colors.mjs syntax error'
+FORCE_COLOR=1 NO_COLOR= node --input-type=module -e '
+import { red, green, yellow, blue, magenta, cyan } from "./scripts/opencode/wizard-colors.mjs";
+const expected = [
+  [red("x"), "\u001b[38;2;255;85;85mx\u001b[0m"],
+  [green("x"), "\u001b[38;2;80;250;123mx\u001b[0m"],
+  [yellow("x"), "\u001b[38;2;241;250;140mx\u001b[0m"],
+  [blue("x"), "\u001b[38;2;189;147;249mx\u001b[0m"],
+  [magenta("x"), "\u001b[38;2;255;121;198mx\u001b[0m"],
+  [cyan("x"), "\u001b[38;2;139;233;253mx\u001b[0m"],
+];
+for (const [actual, want] of expected) {
+  if (actual !== want) throw new Error(`${actual} != ${want}`);
+}
+' || fail 'wizard-colors.mjs ANSI codes do not match the palette'
+pass 'OpenCode ANSI helpers match the palette ANSI map'
+
+# 6. Neovim palette module loads and Dracula plugin has no raw hex colors.
+nvim --headless -u NONE -c 'lua local p = require("zedro.palette"); assert(p.base.bg == "#282A36" and p.accent.surface == "#000000" and p.ansi.blue == "#BD93F9")' -c 'qa!' \
+  >/dev/null 2>&1 || fail 'nvim/lua/zedro/palette.lua failed to load'
+! grep -qE '#[0-9a-fA-F]{6}' nvim/lua/zedro/plugins/ui/dracula.lua \
+  || fail 'dracula.lua contains raw hex colors instead of palette tokens'
+pass 'Neovim loads generated palette with no raw hex in dracula.lua'
+
+# 7. Zed theme is valid JSON.
+python3 -m json.tool zed/themes/dracula.json >/dev/null || fail 'zed/themes/dracula.json is invalid JSON'
+pass 'Zed theme JSON is valid'
+
+# 8. Kitty resolves the canonical ANSI 16 colors.
+KITTY_CONFIG_DIRECTORY="$ROOT/kitty" kitty +runpy '
+import tomllib
+from kitty.config import load_config
+p = tomllib.loads(open("colors/zedro-dracula.toml").read())
+o = load_config("kitty/kitty.conf")
+ansi = ["black","red","green","yellow","blue","magenta","cyan","white",
+        "bright_black","bright_red","bright_green","bright_yellow",
+        "bright_blue","bright_magenta","bright_cyan","bright_white"]
+for i, name in enumerate(ansi):
+    got = getattr(o, f"color{i}")
+    want = p["ansi"][name].lstrip("#")
+    assert got.as_hex.lower() == want.lower(), f"color{i}: {got} != {want}"
+assert o.foreground.as_hex.lower() == p["base"]["fg"].lstrip("#").lower()
+assert o.background.as_hex.lower() == p["accent"]["surface"].lstrip("#").lower()
+assert o.cursor.as_hex.lower() == p["accent"]["cursor"].lstrip("#").lower()
+' >/dev/null 2>&1 || fail 'kitty config does not resolve to the palette'
+pass 'kitty resolves the canonical ANSI 16 colors and surfaces'
+
+# 9. Ghostty resolves the canonical palette in an isolated config home.
+GHOSTTY_TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode/ghostty.XXXXXX")"
+trap 'rm -rf "$GHOSTTY_TMP"' EXIT
+mkdir -p "$GHOSTTY_TMP/ghostty"
+cp ghostty/config "$GHOSTTY_TMP/ghostty/config"
+XDG_CONFIG_HOME="$GHOSTTY_TMP" ghostty +show-config --no-pager > "$GHOSTTY_TMP/resolved" 2>&1 \
+  || fail 'ghostty failed to parse ghostty/config'
+python3 - "$GHOSTTY_TMP/resolved" <<'PY' || fail 'ghostty palette does not match the TOML'
+import sys, tomllib
+from pathlib import Path
+p = tomllib.loads(Path('colors/zedro-dracula.toml').read_text())
+text = Path(sys.argv[1]).read_text().lower()
+for i, name in enumerate(["black","red","green","yellow","blue","magenta","cyan","white",
+                          "bright_black","bright_red","bright_green","bright_yellow",
+                          "bright_blue","bright_magenta","bright_cyan","bright_white"]):
+    want = f"palette = {i}={p['ansi'][name].lower()}"
+    assert want in text, f"missing {want}"
+assert f"cursor-color = {p['accent']['cursor'].lower()}" in text
+PY
+pass 'ghostty resolves the canonical ANSI 16 colors'
+
+# 10. Starship parses its Dracula hex styles.
+TERM=xterm-256color STARSHIP_CONFIG="$ROOT/starship.toml" starship print-config >/dev/null \
+  || fail 'starship.toml is invalid'
+pass 'starship.toml parses with palette hex styles'
+
+printf '%s\n' 'all color checks passed'

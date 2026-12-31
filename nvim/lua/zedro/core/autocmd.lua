@@ -34,7 +34,7 @@ vim.cmd([[
 ]])
 
 -- Blink w/ Avante
-vim.api.nvim_set_hl(0, 'BlinkCmpKindAvante', { default = false, fg = '#89b4fa' })
+vim.api.nvim_set_hl(0, 'BlinkCmpKindAvante', { default = false, fg = require('zedro.palette').base.cyan })
 
 -- Turn off cursor when changing buffer
 vim.cmd([[

@@ -2,7 +2,7 @@ return {
   'rcarriga/nvim-notify',
   lazy = true,
   opts = {
-    background_colour = "#000000",
+    background_colour = require("zedro.palette").accent.surface,
     fps = 30,
     icons = {
       DEBUG = " ",

@@ -4,8 +4,9 @@ TESTS := $(sort $(wildcard scripts/*/*.test.sh))
 ARGS ?=
 NVIM ?= nvim
 BENCH_FILE ?= $(HOME)/.cache/nvim-bench.log
+COLORS_GEN := scripts/colors/generate.py
 
-.PHONY: help test check check-secrets check-memory memory-sync nvim-bench install
+.PHONY: help test check check-colors check-secrets check-memory memory-sync nvim-bench install colors
 
 ##@ Help
 help: ## Show available targets
@@ -16,8 +17,11 @@ test: ## Run dotfiles regression tests
 	@printf '%s\0' $(TESTS) | xargs -0 -n1 -P4 sh -c 'printf "==> %s\n" "$$1"; "$$1"' _
 
 ##@ Verification
-check: test check-secrets check-memory ## Run all checks
+check: test check-colors check-secrets check-memory ## Run all checks
 	@git diff --check
+
+check-colors: ## Verify generated color configs match colors/zedro-dracula.toml
+	@python3 $(COLORS_GEN) --check
 
 check-secrets: ## Verify OpenCode credential hygiene and private memory split
 	@./scripts/opencode/security-check.sh
@@ -36,5 +40,8 @@ nvim-bench: ## Profile Neovim startup on a real Lua buffer
 	@sort -t' ' -k3 -nr "$(BENCH_FILE)" | head -10
 
 ##@ Runtime & tooling
+colors: ## Render generated color configs from colors/zedro-dracula.toml
+	@python3 $(COLORS_GEN)
+
 install: ## Create symlinks and OS-local config (ARGS=--dry-run to preview)
 	@./scripts/setup.sh $(ARGS)

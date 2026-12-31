@@ -80,7 +80,8 @@ done < <(find "$ROOT" -mindepth 1 -maxdepth "$((MAXDEPTH + 1))" -name .git -prin
 [[ ${#candidates[@]} -gt 0 ]] || { echo "choose-project: no git repos found under $ROOT" >&2; exit 1; }
 
 # Dracula palette (matches ~/.dotfiles/hypr/colors/dracula.conf).
-DRACULA_COLORS='fg:#f8f8f2,bg:#282a36,hl:#bd93f9,fg+:#f8f8f2,bg+:#44475a,hl+:#50fa7b,info:#8be9fd,prompt:#ff79c6,pointer:#50fa7b,marker:#ffb86c,spinner:#bd93f9,header:#6272a4,border:#6272a4,preview-bg:#21222c,preview-border:#44475a,gutter:-1'
+# fzf palette from colors/zedro-dracula.toml (Zedro Dracula)
+DRACULA_COLORS='fg:#F8F8F2,bg:#282A36,hl:#BD93F9,fg+:#F8F8F2,bg+:#44475A,hl+:#50FA7B,info:#8BE9FD,prompt:#FF79C6,pointer:#50FA7B,marker:#FFB86C,spinner:#BD93F9,header:#6272A4,border:#6272A4,preview-bg:#21222C,preview-border:#44475A,gutter:-1'
 
 fzf_args=(
     --delimiter=$'\t' --with-nth=1 --nth=1
