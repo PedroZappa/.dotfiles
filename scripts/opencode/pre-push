@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Git pre-push hook installed by scripts/setup.sh.
+set -euo pipefail
+REPO="$(git rev-parse --show-toplevel)"
+GUARD_MODE=pre-push exec "$REPO/scripts/opencode/submodule-guard.sh"

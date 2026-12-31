@@ -75,6 +75,8 @@ fi
 # private memory submodule.
 HOOK_PATH="$(git -C "$DOTFILES" rev-parse --absolute-git-dir)/hooks/pre-commit"
 run ln -sfn "$DOTFILES/scripts/opencode/pre-commit" "$HOOK_PATH"
+PRE_PUSH_PATH="$(git -C "$DOTFILES" rev-parse --absolute-git-dir)/hooks/pre-push"
+run ln -sfn "$DOTFILES/scripts/opencode/pre-push" "$PRE_PUSH_PATH"
 if [[ -e "$DOTFILES/opencode/memory/.git" ]]; then
   MEM_HOOK_PATH="$(git -C "$DOTFILES/opencode/memory" rev-parse --absolute-git-dir)/hooks/pre-commit"
   if (( DRY_RUN )); then
