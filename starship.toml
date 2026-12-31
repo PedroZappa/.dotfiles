@@ -51,7 +51,7 @@ format = "[$path]($style)[$lock_symbol]($lock_style) "
 
 [git_branch]
 symbol = " "
-style = "bold #BD93F9"
+style = "bold #FF79C6"
 format = "[on](bold dimmed #F8F8F2)[ ⟪ ](bold #50FA7B)[$symbol$branch(:$remote_branch)]($style)[ ⟫ ](bold #50FA7B)"
 
 [git_commit]
@@ -137,7 +137,7 @@ disabled = false
 
 [username]
 format = '[\[](bold #50FA7B)[$user]($style)[\]](bold #50FA7B)'
-style_user = "bold blue"
+style_user = "bold #BD93F9"
 style_root = 'black bold'
 disabled = false
 show_always = true
