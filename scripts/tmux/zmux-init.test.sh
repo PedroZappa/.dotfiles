@@ -240,6 +240,10 @@ done
 if [[ $prompt != *"project >"* ]]; then
     exit 0
 fi
+if [[ -e "$stub_dir/dismiss" ]]; then
+    echo dismiss >> "$stub_dir/fzf-calls.log"
+    exit 130
+fi
 if [[ $prompt == STRUDEL* ]]; then
     echo strudel >> "$stub_dir/fzf-calls.log"
     candidates="$stub_dir/candidates-strudel.txt"
@@ -365,6 +369,78 @@ else
     printf 'FAIL <prefix>c outside DEV changed OPENCODE windows or prompted\n' >&2
     failures=$((failures + 1))
 fi
+
+# Dismissing the general picker (fzf Esc -> 130) opens a new window in the CWD
+# of the pane where <prefix>c was pressed, with no OPENCODE mirror.
+FALLBACK_CWD="$SOCKET_DIR/fallback cwd"
+mkdir -p "$FALLBACK_CWD"
+with_server "$TMUX_SERVER_PICKER" tmux new-window -t DEV -c "$FALLBACK_CWD"
+fallback_window="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#{window_index}' | tail -n 1)"
+touch "$STUB_DIR/dismiss"
+: > "$STUB_DIR/fzf-calls.log"
+opencode_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
+dev_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#I' | wc -l)"
+( sleep 0.5; printf '\002c'; sleep 2; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+    timeout 8 script -q /dev/null -- tmux attach-session -t "DEV:$fallback_window" >/dev/null 2>&1 || true
+
+dev_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#I' | wc -l)"
+opencode_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
+if [[ $((dev_after - dev_before)) -eq 1 && $((opencode_after - opencode_before)) -eq 0 \
+    && $(grep -c '^dismiss$' "$STUB_DIR/fzf-calls.log" || true) -eq 1 ]]; then
+    printf 'PASS dismissed picker created one DEV window with no mirror\n'
+else
+    printf 'FAIL dismissed picker window counts: DEV %s->%s, OPENCODE %s->%s, dismiss calls %s\n' \
+        "$dev_before" "$dev_after" "$opencode_before" "$opencode_after" \
+        "$(grep -c '^dismiss$' "$STUB_DIR/fzf-calls.log" || true)" >&2
+    failures=$((failures + 1))
+fi
+fallback_cwd="$(with_server "$TMUX_SERVER_PICKER" tmux list-panes -t DEV:"$((fallback_window + 1))" -F '#{pane_current_path}')"
+if [[ $fallback_cwd == "$FALLBACK_CWD" ]]; then
+    printf 'PASS dismissed picker fell back to the last selected pane CWD\n'
+else
+    printf 'FAIL dismissed picker expected CWD [%s], got [%s]\n' "$FALLBACK_CWD" "$fallback_cwd" >&2
+    failures=$((failures + 1))
+fi
+
+# Same dismissal in OPENCODE keeps its 3 panes in the fallback CWD.
+with_server "$TMUX_SERVER_PICKER" tmux new-window -t '=OPENCODE:' -c "$FALLBACK_CWD"
+opencode_fallback_win="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t '=OPENCODE:' -F '#{window_index}' | tail -n 1)"
+: > "$STUB_DIR/fzf-calls.log"
+( sleep 0.5; printf '\002c'; sleep 2; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+    timeout 8 script -q /dev/null -- tmux attach-session -t "OPENCODE:$opencode_fallback_win" >/dev/null 2>&1 || true
+assert_three_pane_layout "$TMUX_SERVER_PICKER" "OPENCODE:$((opencode_fallback_win + 1))" "$FALLBACK_CWD"
+assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$FALLBACK_CWD"
+
+# Choosing a project in OPENCODE updates its @project so hook splits follow it.
+rm -f "$STUB_DIR/dismiss"
+: > "$STUB_DIR/fzf-calls.log"
+( sleep 0.5; printf '\002c'; sleep 2; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+    timeout 8 script -q /dev/null -- tmux attach-session -t OPENCODE >/dev/null 2>&1 || true
+opencode_new="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t '=OPENCODE:' -F '#{window_index}' | tail -n 1)"
+assert_three_pane_layout "$TMUX_SERVER_PICKER" "OPENCODE:$opencode_new" "$DEV_CHOSEN"
+assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$DEV_CHOSEN"
+
+# In STRUDEL, <prefix>c never prompts and always opens a 3-pane window in the
+# STRUDEL/ folder, not the session's @project subfolder.
+: > "$STUB_DIR/fzf-calls.log"
+strudel_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t STRUDEL -F '#I' | wc -l)"
+opencode_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
+( sleep 0.5; printf '\002c'; sleep 1; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+    timeout 8 script -q /dev/null -- tmux attach-session -t STRUDEL >/dev/null 2>&1 || true
+
+strudel_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t STRUDEL -F '#I' | wc -l)"
+opencode_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
+if [[ $((strudel_after - strudel_before)) -eq 1 && $((opencode_after - opencode_before)) -eq 0 \
+    && ! -s "$STUB_DIR/fzf-calls.log" ]]; then
+    printf 'PASS <prefix>c in STRUDEL opened a window with no picker and no mirror\n'
+else
+    printf 'FAIL <prefix>c in STRUDEL windows %s->%s, OPENCODE %s->%s, picker calls %s\n' \
+        "$strudel_before" "$strudel_after" "$opencode_before" "$opencode_after" \
+        "$(wc -l < "$STUB_DIR/fzf-calls.log")" >&2
+    failures=$((failures + 1))
+fi
+strudel_new="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t STRUDEL -F '#{window_index}' | tail -n 1)"
+assert_three_pane_layout "$TMUX_SERVER_PICKER" "STRUDEL:$strudel_new" "$REPOS_FIXTURE/STRUDEL" plain
 
 # ---------------------------------------------------------------------------
 # 4. RC session: vault window stays a plain shell, Obsidian is not launched.

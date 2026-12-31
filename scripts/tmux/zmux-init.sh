@@ -37,10 +37,11 @@ NON_INTERACTIVE=false
 ATTACH_SESSION="DEV"
 
 # Main pane plus a 2-row bottom strip split in half; plain shells in all three.
-# Used for STRUDEL windows, where no commands are launched automatically.
-THREE_PANE_LAYOUT='
-    split-window -v -l 2 -c "#{@project}";
-    split-window -h -t :.2 -c "#{@project}";
+# Used for STRUDEL windows, where each new window's panes inherit its own cwd
+# (the STRUDEL/ folder for <prefix>c), rather than the session's @project.
+STRUDEL_WINDOW_LAYOUT='
+    split-window -v -l 2 -c "#{pane_current_path}";
+    split-window -h -t :.2 -c "#{pane_current_path}";
     select-pane -t :.1
 '
 
@@ -323,7 +324,7 @@ resolve_project() {
 # on every new window; other sessions stay single-pane. Initial windows are
 # laid out explicitly after @project is set (after-new-session fires too early).
 install_layout_hooks() {
-    local hook_cmd="if-shell -F '#{==:#{session_name},OPENCODE}' '$OPENCODE_WINDOW_LAYOUT'; if-shell -F '#{==:#{session_name},STRUDEL}' '$THREE_PANE_LAYOUT'"
+    local hook_cmd="if-shell -F '#{==:#{session_name},OPENCODE}' '$OPENCODE_WINDOW_LAYOUT'; if-shell -F '#{==:#{session_name},STRUDEL}' '$STRUDEL_WINDOW_LAYOUT'"
     tmux set-hook -g after-new-window "$hook_cmd"
 }
 
