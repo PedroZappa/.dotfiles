@@ -31,6 +31,10 @@ palette = 13=#FF92DF
 palette = 14=#A4FFFF
 palette = 15=#FFFFFF
 
+# Gamma-correct text blending: makes light text thicker/brighter on dark
+# backgrounds, matching kitty's default glyph compositing on Linux.
+alpha-blending = linear
+
 # Get All available fonts
 # ghostty +list-fonts
 font-family = FiraCode Nerd Font
