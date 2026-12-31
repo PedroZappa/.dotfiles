@@ -6,10 +6,13 @@
 # Results are cached for $TTL seconds so status-bar redraws stay instant.
 # Works on macOS and Linux (including Omarchy/Arch).
 
+# shellcheck source=../colors.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../colors.sh"
+
 PING_TARGET=1.1.1.1
 TTL=15
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/tmux"
-CACHE_FILE="$CACHE_DIR/net"
+CACHE_FILE="$CACHE_DIR/net-${ZD_PALETTE}"
 
 ICON_WIFI='󰤨' # nf-md-wifi
 ICON_ETH='󰀼'  # nf-md-ethernet
@@ -82,19 +85,19 @@ fi
 
 if [[ -n "${ms_int:-}" ]]; then
     if (( ms_int < 50 )); then
-        color=green
+        color="$ZD_BASE_GREEN"
     elif (( ms_int < 150 )); then
-        color=yellow
+        color="$ZD_BASE_YELLOW"
     else
-        color=red
+        color="$ZD_BASE_RED"
     fi
     value="${ms_int}ms"
 else
-    color=red
+    color="$ZD_BASE_RED"
     value="--"
 fi
 
-# The segment itself has the bar's black background (set in tmux.conf); only
+# The segment itself has the bar's black surface (from colors/tmux-dracula.conf); only
 # the dot's foreground is colour-coded. #[default] restores the base style.
 segment="#[fg=${color}]●#[default] ${icon} ${value} "
 

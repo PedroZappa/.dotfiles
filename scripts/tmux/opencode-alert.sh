@@ -8,13 +8,17 @@
 # clears both when the pane/window is selected.
 set -u
 
+# Palette hex values come from colors/zedro-dracula.toml (generated).
+# shellcheck source=../colors.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/colors.sh"
+
 event=${1:-}
 session_id=${2:-}
 
 case "$event" in
-  question|permission) color=cyan pane_alert=yes ;;
-  complete|plan_exit)  color=green pane_alert= ;;
-  error)               color=red pane_alert= ;;
+  question|permission) color="$ZD_BASE_CYAN" pane_alert=yes ;;
+  complete|plan_exit)  color="$ZD_BASE_GREEN" pane_alert= ;;
+  error)               color="$ZD_BASE_RED" pane_alert= ;;
   *)                   exit 0 ;;
 esac
 

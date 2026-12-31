@@ -9,6 +9,9 @@ Usage:
   ./scripts/colors/generate.py            # write any changed targets
   ./scripts/colors/generate.py --check    # fail if any target has drifted
   ./scripts/colors/generate.py --list     # print generated target paths
+
+In addition to full-file templates, the marked palette-variable block inside
+.tmux.conf is refreshed in place so tmux uses global variables directly.
 """
 
 import argparse
@@ -42,6 +45,32 @@ TARGETS = {
 PLACEHOLDER = re.compile(r"\{\{([a-z0-9_.]+(?::[0-9a-fA-F]{2})?)\}\}")
 HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}\Z")
 ALPHA = re.compile(r"[0-9A-Fa-f]{2}\Z")
+
+TMUX_CONF = ROOT / ".tmux.conf"
+TMUX_BEGIN = "# >>> generated palette (scripts/colors/generate.py, colors/zedro-dracula.toml) >>>"
+TMUX_END = "# <<< end generated palette <<<"
+# Style options and #[...] directives need '#RRGGBB'. Inside #{?...} formats,
+# '##' escapes '#' so values like #F1FA8C are not parsed as the #F format code.
+TMUX_TOKENS = (
+    ("surface", "accent.surface"),
+    ("fg", "base.fg"),
+    ("green", "base.green"),
+    ("yellow", "base.yellow"),
+    ("purple", "accent.purple"),
+    ("comment", "base.comment"),
+    ("red", "base.red"),
+    ("cyan", "base.cyan"),
+)
+TMUX_FORMAT_TOKENS = (
+    ("surface_fmt", "accent.surface"),
+    ("yellow_fmt", "base.yellow"),
+    ("purple_fmt", "accent.purple"),
+    ("green_fmt", "base.green"),
+    ("cyan_fmt", "base.cyan"),
+    ("job_green", "base.green"),
+    ("job_red", "base.red"),
+    ("job_cyan", "base.cyan"),
+)
 
 
 def load_palette(path):
@@ -87,12 +116,35 @@ def render(template, flat):
     return PLACEHOLDER.sub(substitute, template)
 
 
+def tmux_variable_block(flat):
+    """Render the inline tmux variable definitions from the palette."""
+    lines = [TMUX_BEGIN]
+    for name, token in TMUX_TOKENS:
+        lines.append(f"zd_{name}='{flat[token]}'")
+    for name, token in TMUX_FORMAT_TOKENS:
+        lines.append(f"zd_{name}='##{flat[token].lstrip('#')}'")
+    lines.append(TMUX_END)
+    return "\n".join(lines) + "\n"
+
+
+def render_tmux_conf(flat):
+    """Replace only the marked palette block inside .tmux.conf."""
+    current = TMUX_CONF.read_text(encoding="utf-8")
+    start = current.find(TMUX_BEGIN)
+    end = current.find(TMUX_END)
+    if start == -1 or end == -1 or end < start:
+        raise SystemExit(f"missing palette block markers in {TMUX_CONF}")
+    end += len(TMUX_END)
+    return current[:start] + tmux_variable_block(flat).rstrip("\n") + current[end:]
+
+
 def targets():
     """Yield (destination path, rendered content) pairs."""
     flat = load_palette(PALETTE_FILE)
     for relpath, template_name in TARGETS.items():
         template = (TEMPLATE_DIR / template_name).read_text(encoding="utf-8")
         yield ROOT / relpath, render(template, flat)
+    yield TMUX_CONF, render_tmux_conf(flat)
 
 
 def main(argv=None):
@@ -104,12 +156,21 @@ def main(argv=None):
     if args.list:
         for relpath in TARGETS:
             print(relpath)
+        print(TMUX_CONF.relative_to(ROOT))
         return 0
 
     drift = []
     for dest, content in targets():
         rel = dest.relative_to(ROOT)
         current = dest.read_text(encoding="utf-8") if dest.exists() else None
+        if dest == TMUX_CONF and current is not None:
+            # Only the marked block is generated; the rest of .tmux.conf is
+            # hand-editable.
+            block = tmux_variable_block(load_palette(PALETTE_FILE)).rstrip("\n")
+            if block in current:
+                if not args.check:
+                    print(f"unchanged {rel} (palette block)")
+                continue
         if current == content:
             if not args.check:
                 print(f"unchanged {rel}")

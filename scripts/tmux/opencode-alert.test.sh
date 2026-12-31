@@ -42,9 +42,18 @@ printf '{"pid":%s,"updated":%s,"sessions":["%s"]}\n' \
     "$SHELL_PID" "$NOW_MS" "$SESSION_ID" > "$PANES_DIR/fake.json"
 
 python3 - "$SOCKET_DIR" "$ALERT_SCRIPT" "$SESSION_ID" <<'PY'
-import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
+import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time, tomllib
+from pathlib import Path
 
 sock, script, session_id = sys.argv[1:]
+root = Path(script).resolve().parents[2]
+palette = tomllib.loads((root / 'colors/zedro-dracula.toml').read_text())
+GREEN = palette['base']['green']
+RED = palette['base']['red']
+CYAN = palette['base']['cyan']
+YELLOW = palette['base']['yellow']
+PURPLE = palette['accent']['purple']
+SURFACE = palette['accent']['surface']
 env = dict(os.environ, TMUX_TMPDIR=sock, TMPDIR=os.environ['TMPDIR'], TERM='xterm-256color')
 attach_env = dict(env)
 attach_env.pop('TMUX', None)  # avoid tmux's nested-session guard
@@ -94,13 +103,13 @@ try:
     time.sleep(0.3)
     drain()
     check('question sets @job_done=cyan',
-          sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == 'cyan')
+          sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == CYAN)
     check('question sets @pane_alert',
           sh('display-message', '-p', '-t', 'test:1', '#{@pane_alert}') == 'yes')
     check('question renders cyan tab with !',
-          'bg=cyan, fg=black' in tab() and '! 1: one' in tab(), tab())
+          f'bg={CYAN}, fg={SURFACE}' in tab() and '! 1: one' in tab(), tab())
     check('question renders cyan pane border with !',
-          'fg=cyan' in border() and '! sleep' in border(), border())
+          f'fg={CYAN}' in border() and '! sleep' in border(), border())
     check('status bar stays one row high',
           sh('show-options', '-gv', 'status') == 'on',
           f'status={sh("show-options", "-gv", "status")}')
@@ -114,7 +123,7 @@ try:
     check('selecting window clears @pane_alert',
           sh('display-message', '-p', '-t', 'test:1', '#{@pane_alert}') == '')
     check('selecting window restores purple tab',
-          'bg=purple, fg=yellow' in tab() and '1: one' in tab() and '!' not in tab(), tab())
+          f'bg={PURPLE}, fg={YELLOW}' in tab() and '1: one' in tab() and '!' not in tab(), tab())
     check('selecting window restores normal pane border',
           '! sleep' not in border(), border())
 
@@ -126,14 +135,14 @@ try:
     time.sleep(0.2)
     drain()
     check('complete sets green with ✓',
-          sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == 'green'
-          and 'bg=green, fg=black' in tab() and '✓ 1: one' in tab(), tab())
+          sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == GREEN
+          and f'bg={GREEN}, fg={SURFACE}' in tab() and '✓ 1: one' in tab(), tab())
     sh('select-window', '-t', 'test:1')
     time.sleep(0.4)
     drain()
     check('success tab clears on selection',
           sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == ''
-          and 'bg=purple, fg=yellow' in tab(), tab())
+          and f'bg={PURPLE}, fg={YELLOW}' in tab(), tab())
 
     sh('select-window', '-t', 'test:2')
     time.sleep(0.4)
@@ -142,14 +151,14 @@ try:
     time.sleep(0.2)
     drain()
     check('error sets red with ✗',
-          sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == 'red'
-          and 'bg=red, fg=black' in tab() and '✗ 1: one' in tab(), tab())
+          sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == RED
+          and f'bg={RED}, fg={SURFACE}' in tab() and '✗ 1: one' in tab(), tab())
     sh('select-window', '-t', 'test:1')
     time.sleep(0.4)
     drain()
     check('error tab clears on selection',
           sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == ''
-          and 'bg=purple, fg=yellow' in tab(), tab())
+          and f'bg={PURPLE}, fg={YELLOW}' in tab(), tab())
 
     # No alert when the target pane is already active.
     alert('question')

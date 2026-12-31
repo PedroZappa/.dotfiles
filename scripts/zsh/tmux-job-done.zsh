@@ -1,7 +1,7 @@
-# Mark a tmux window green when a command takes at least
+# Mark a tmux window with the palette's green when a command takes at least
 # $TMUX_JOB_DONE_MIN_SECONDS (default 3) and succeeds while its pane is not
-# visible, or red when it fails. ~/.tmux.conf clears the marker when the
-# window is selected.
+# visible, or the palette's red when it fails. ~/.tmux.conf clears the marker
+# when the window is selected.
 #
 # Source from .zshrc: source ~/.dotfiles/scripts/zsh/tmux-job-done.zsh
 
@@ -36,8 +36,15 @@ _tmux_job_done_precmd() {
   panes=(${(f)state})
   (( ${panes[(Ie)${TMUX_PANE}11]} )) && return 0
 
-  local color=green
-  (( exit_status != 0 )) && color=red
+  # Read the palette hex values in a subshell so this hook never changes the
+  # shell's own color variables.
+  local -a palette
+  palette=("${(@f)$(source "${DOTFILES:-$HOME/.dotfiles}/scripts/colors.sh" 2>/dev/null \
+    && printf '%s\n%s\n' "$ZD_BASE_GREEN" "$ZD_BASE_RED")}")
+  (( ${#palette} == 2 )) || return 0
+
+  local color=${palette[1]}
+  (( exit_status != 0 )) && color=${palette[2]}
   tmux set-option -wq -t "$TMUX_PANE" @job_done "$color"
   # Redraw attached clients now instead of waiting for status-interval.
   tmux refresh-client 2>/dev/null || true

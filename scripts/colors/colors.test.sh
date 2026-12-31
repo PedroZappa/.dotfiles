@@ -166,7 +166,36 @@ assert f"cursor-color = {p['accent']['cursor'].lower()}" in text
 PY
 pass 'ghostty resolves the canonical ANSI 16 colors'
 
-# 10. Starship parses its Dracula hex styles.
+# 10. tmux uses generated global palette variables inside .tmux.conf itself.
+python3 - <<'PY' || fail '.tmux.conf contains hardcoded colors outside the generated block'
+import re, sys
+from pathlib import Path
+text = Path('.tmux.conf').read_text()
+begin = '# >>> generated palette (scripts/colors/generate.py, colors/zedro-dracula.toml) >>>'
+end = '# <<< end generated palette <<<'
+assert begin in text and end in text, 'missing generated palette markers'
+variables = text[text.index(begin):text.index(end) + len(end)]
+assert re.search(r"^zd_surface='#000000'$", variables, re.M), 'missing zd_surface variable'
+assert '${zd_surface}' in text, 'tmux.conf does not use palette variables'
+outside = text.replace(variables, '')
+bad = re.findall(r'(?:bg|fg)=#[0-9A-Fa-f]{6}', outside)
+if bad:
+    print('hardcoded colors:', bad, file=sys.stderr)
+    sys.exit(1)
+print('tmux.conf uses only generated palette variables')
+PY
+TMUX_TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode/tmux-colors.XXXXXX")"
+trap 'rm -rf "$GHOSTTY_TMP" "$TMUX_TMP"' EXIT
+TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk -f "$ROOT/.tmux.conf" new-session -d -s probe 'sleep 10' \
+  >/dev/null 2>&1 || fail 'tmux failed to load .tmux.conf'
+TMUX_STYLE="$(TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk show-options -g status-style)"
+TMUX_LEFT="$(TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk show-options -g status-left)"
+TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk kill-server >/dev/null 2>&1 || true
+[[ "$TMUX_STYLE" == *'bg=#000000,fg=#F8F8F2'* ]] || fail "tmux status-style mismatch: $TMUX_STYLE"
+[[ "$TMUX_LEFT" != *'${zd_'* ]] || fail "tmux status-left has unexpanded variables: $TMUX_LEFT"
+pass 'tmux loads .tmux.conf with expanded global palette variables'
+
+# 11. Starship parses its Dracula hex styles.
 TERM=xterm-256color STARSHIP_CONFIG="$ROOT/starship.toml" starship print-config >/dev/null \
   || fail 'starship.toml is invalid'
 pass 'starship.toml parses with palette hex styles'

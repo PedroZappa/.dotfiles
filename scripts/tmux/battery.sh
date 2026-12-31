@@ -5,6 +5,9 @@
 # at all when there isn't one, so the whole segment disappears
 # (e.g. on a desktop machine). Colors come from status-right-style.
 
+# shellcheck source=../colors.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../colors.sh"
+
 pct=""
 charging=false
 
@@ -38,9 +41,9 @@ if [[ -n "$pct" ]]; then
     if [[ "$charging" == true ]]; then
         printf ' 󰂄 %d%% ' "$pct"
     elif (( pct <= 10 )); then
-        printf '#[fg=red] 󰁺 #[default]%d%% ' "$pct"
+        printf '#[fg=%s] 󰁺 #[default]%d%% ' "$ZD_BASE_RED" "$pct"
     elif (( pct <= 20 )); then
-        printf '#[fg=red] 󰁻 #[default]%d%% ' "$pct"
+        printf '#[fg=%s] 󰁻 #[default]%d%% ' "$ZD_BASE_RED" "$pct"
     elif (( pct <= 30 )); then
         printf ' 󰁼 %d%% ' "$pct"
     elif (( pct <= 40 )); then

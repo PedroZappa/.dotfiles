@@ -25,10 +25,19 @@ tmux -L jobdone new-session -d -s test -n one 'sleep 60'
 tmux -L jobdone new-window -d -t test -n two \
     "env ZDOTDIR=$ZDOT_DIR TMUX_JOB_DONE_MIN_SECONDS=1 /bin/zsh"
 
-python3 - "$SOCKET_DIR" <<'PY'
-import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
+python3 - "$SOCKET_DIR" "$SCRIPT_DIR/../.." <<'PY'
+import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time, tomllib
+from pathlib import Path
 
-sock = sys.argv[1]
+sock, root = sys.argv[1], Path(sys.argv[2]).resolve()
+palette = tomllib.loads((root / 'colors/zedro-dracula.toml').read_text())
+GREEN = palette['base']['green']
+RED = palette['base']['red']
+def bg_sgr(color):
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return f'\x1b[48;2;{r};{g};{b}m'.encode()
+GREEN_BG = bg_sgr(GREEN)
+RED_BG = bg_sgr(RED)
 env = dict(os.environ, TMUX_TMPDIR=sock, TERM='xterm-256color')
 pid, fd = pty.fork()
 if pid == 0:
@@ -87,11 +96,11 @@ try:
     # Successful long command in an inactive window marks it green with ✓.
     sh('send-keys', '-l', '-t', 'test:2', 'sleep 1.1')
     sh('send-keys', '-t', 'test:2', 'Enter')
-    wait_for(lambda: job_done(2) == 'green', timeout=2.0)
+    wait_for(lambda: job_done(2) == GREEN, timeout=2.0)
     time.sleep(0.1)
     before = drain()
-    check('success marks @job_done=green', job_done(2) == 'green', f'@job_done={job_done(2)}')
-    check('success tab renders green', b'\x1b[42m' in before, 'no green bg in status line')
+    check('success marks @job_done=green', job_done(2) == GREEN, f'@job_done={job_done(2)}')
+    check('success tab renders green', GREEN_BG in before, 'no green bg in status line')
     check('success tab shows ✓', '✓'.encode() in before, 'no ✓ in status line')
 
     # Selecting the window clears the marker and restores normal color.
@@ -101,18 +110,18 @@ try:
     after = drain()
     check('selecting window clears @job_done', job_done(2) == '', f'@job_done={job_done(2)}')
     check('selected tab restores normal color',
-          '✓'.encode() not in after and '✗'.encode() not in after and b'\x1b[41m' not in after,
+          '✓'.encode() not in after and '✗'.encode() not in after and RED_BG not in after,
           'alert marker or red bg still in status line')
 
     # Failed long command in an inactive window marks it red with ✗.
     sh('select-window', '-t', 'test:1')
     sh('send-keys', '-l', '-t', 'test:2', 'sleep 1.1; false')
     sh('send-keys', '-t', 'test:2', 'Enter')
-    wait_for(lambda: job_done(2) == 'red', timeout=2.0)
+    wait_for(lambda: job_done(2) == RED, timeout=2.0)
     time.sleep(0.1)
     failed = drain()
-    check('failure marks @job_done=red', job_done(2) == 'red', f'@job_done={job_done(2)}')
-    check('failure tab renders red', b'\x1b[41m' in failed, 'no red bg in status line')
+    check('failure marks @job_done=red', job_done(2) == RED, f'@job_done={job_done(2)}')
+    check('failure tab renders red', RED_BG in failed, 'no red bg in status line')
     check('failure tab shows ✗', '✗'.encode() in failed, 'no ✗ in status line')
 
     sh('select-window', '-t', 'test:2')

@@ -54,6 +54,7 @@ accents from Neovim, and the 16 ANSI terminal colors. Templates live in
 `colors/templates/`; `scripts/colors/generate.py` renders them into:
 
 - `scripts/colors.sh` (exported `ZD_*` tokens + truecolor legacy ANSI variables)
+- `.tmux.conf` (generated `zd_*` palette variable block used throughout the file)
 - `nvim/lua/zedro/palette.lua` (consumed by `dracula.lua` and other UI plugins)
 - `scripts/opencode/wizard-colors.mjs` (ANSI helper output)
 - `kitty/dracula.conf`, `kitty/diff.conf`, `hypr/colors/dracula.conf`
@@ -66,7 +67,7 @@ make check-colors  # fail on drift or off-palette hex literals
 ```
 
 Hand-synced configs (`starship.toml`, `kitty/kitty.conf`, `scripts/tmux/choose-project.sh`)
-and named-color consumers (`tmux`, `nushell`, `weechat`, `mc`, `bat`, `spotify-player`)
+and named-color consumers (`nushell`, `weechat`, `mc`, `bat`, `spotify-player`)
 inherit their palette from the generated ANSI 16 map. `make check` runs
 `scripts/colors/colors.test.sh`, which fails on any off-palette hex literal in
 active configs.

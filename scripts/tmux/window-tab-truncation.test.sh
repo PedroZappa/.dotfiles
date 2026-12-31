@@ -20,10 +20,17 @@ for name in mermaid.nvim strudel-mcp strudel-atlas tree-sitter-strdl tree-sitter
     tmux -L trunctest new-window -d -t test -n "$name" 'sleep 60'
 done
 
-python3 - "$SOCKET_DIR" <<'PY'
-import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
+python3 - "$SOCKET_DIR" "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" <<'PY'
+import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time, tomllib
+from pathlib import Path
 
-sock = sys.argv[1]
+sock, root = sys.argv[1], Path(sys.argv[2]).resolve()
+palette = tomllib.loads((root / 'colors/zedro-dracula.toml').read_text())
+GREEN = palette['base']['green']
+CYAN = palette['base']['cyan']
+YELLOW = palette['base']['yellow']
+r, g, b = (int(YELLOW[i:i + 2], 16) for i in (1, 3, 5))
+YELLOW_BG = f'\x1b[48;2;{r};{g};{b}m'.encode()
 env = dict(os.environ, TMUX_TMPDIR=sock, TERM='xterm-256color')
 attach_env = dict(env)
 attach_env.pop('TMUX', None)
@@ -73,7 +80,7 @@ try:
     # inactive names so the right status section still fits.
     no_alerts = label(2)
     for w in (2, 3, 4, 6):
-        sh('set-option', '-w', '-t', f'test:{w}', '@job_done', 'green' if w % 2 else 'cyan')
+        sh('set-option', '-w', '-t', f'test:{w}', '@job_done', GREEN if w % 2 else CYAN)
     time.sleep(0.3)
     with_alerts = label(2)
     import re
@@ -85,7 +92,7 @@ try:
     # Select the longest-named tab while all tabs carry alert markers: expanding
     # the active name must still leave the right status section uncovered.
     for w in range(1, 7):
-        sh('set-option', '-w', '-t', f'test:{w}', '@job_done', 'green' if w % 2 else 'cyan')
+        sh('set-option', '-w', '-t', f'test:{w}', '@job_done', GREEN if w % 2 else CYAN)
     sh('select-window', '-t', 'test:5')
     time.sleep(0.3)
     out = b''
@@ -96,7 +103,7 @@ try:
         except OSError:
             break
     check('right status section follows last tab cleanly with alerts and long active name',
-          b'1:' in out and b'6:' in out and b'zedro' in out and b'\x1b[43m' in out,
+          b'1:' in out and b'6:' in out and b'zedro' in out and YELLOW_BG in out,
           'status sections missing or clipped')
 finally:
     os.kill(pid, signal.SIGKILL)
