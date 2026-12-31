@@ -67,7 +67,6 @@ return {
     dap.defaults.fallback.focus_terminal = true
     require("dap").set_log_level("INFO") -- Helps when configuring DAP, see logs with :DapShowLog
     local ui = require("dapui")
-    local widgets = require("dap.ui.widgets")
     require("dap-python").setup("python")
 
     -- JSON5 Compatibility
@@ -87,54 +86,6 @@ return {
         end,
       },
     })
-
-    local function toggle_dap_keys()
-      dap_keys_enabled = not dap_keys_enabled
-
-      if dap_keys_enabled then
-        -- Enable DAP keymaps
-        vim.keymap.set("n", "<C-C>", dap.continue, { desc = "DAP: Continue" })
-        vim.keymap.set("n", "<C-s>", dap.step_into, { desc = "DAP: Step Into" })
-        vim.keymap.set("n", "<C-n>", dap.step_over, { desc = "DAP: Step Over" })
-        vim.keymap.set("n", "<C-o>", dap.step_out, { desc = "DAP: Step Out" })
-        vim.keymap.set("n", "<C-p>", dap.step_back, { desc = "DAP: Step Back" })
-        vim.keymap.set("n", "<leader>rd", dap.restart, { desc = "DAP: Restart" })
-        vim.keymap.set("n", "<leader>B", function()
-          dap.set_breakpoint(nil, nil, vim.fn.input("DAP: Breakpoint condition: "))
-        end, { desc = "DAP: Set breakpoint w/ message" })
-        vim.keymap.set("n", "<leader>dgb", dap.run_to_cursor, { desc = "DAP: Run to cursor" })
-        vim.keymap.set("n", "<leader>d?", function()
-          ui.eval(nil, { enter = true })
-        end, { desc = "DAP: Evaluate expression under cursor" })
-        vim.keymap.set("n", "<leader>dl", dap.run_last, { desc = "DAP: Run last" })
-        vim.keymap.set("n", "v", function()
-          widgets.hover()
-        end)
-        -- vim.keymap.set("n", "v", function() widgets.preview() end)
-        vim.keymap.set("n", "<leader>df", function()
-          widgets.center_float(widgets.frames)
-        end)
-        vim.keymap.set("n", "<leader>ds", function()
-          widgets.center_float(widgets.scopes)
-        end)
-      else
-        -- Disable DAP keymaps
-        vim.keymap.del("n", "<C-C>")
-        vim.keymap.del("n", "<C-s>")
-        vim.keymap.del("n", "<C-n>")
-        vim.keymap.del("n", "<C-o>")
-        -- vim.keymap.del("n", "<C-P>")
-        -- vim.keymap.del("n", "<C-r>")
-        -- vim.keymap.del("n", "<C-\\>")
-        vim.keymap.del("n", "<leader>B")
-        vim.keymap.del("n", "<leader>dgb")
-        vim.keymap.del("n", "<leader>d?")
-        vim.keymap.del("n", "<leader>dl")
-        vim.keymap.del("n", "<leader>rd")
-        vim.keymap.del("n", "<leader>df")
-        vim.keymap.del("n", "<leader>ds")
-      end
-    end
 
     -- Adapter Configurations
     -- dap.adapters.gdb       = {
@@ -189,7 +140,7 @@ return {
             local arg_str = vim.fn.input("Arguments: ")
             args = vim.split(arg_str, " ")
           end
-          toggle_dap_keys()
+          require("zedro.core.mappings").toggle_dap_keys()
         end,
       },
       {
@@ -210,7 +161,7 @@ return {
             default = vim.fn.getcwd() .. "/",
             completion = "file",
           })
-          toggle_dap_keys()
+          require("zedro.core.mappings").toggle_dap_keys()
           return (path and path ~= "") and path or dap.ABORT
         end,
         args = function()
@@ -290,7 +241,7 @@ return {
             local arg_str = vim.fn.input("Arguments: ")
             args = vim.split(arg_str, " ")
           end
-          toggle_dap_keys()
+          require("zedro.core.mappings").toggle_dap_keys()
         end,
       },
       {
@@ -337,7 +288,7 @@ return {
             local arg_str = vim.fn.input("Arguments: ")
             args = vim.split(arg_str, " ")
           end
-          toggle_dap_keys()
+          require("zedro.core.mappings").toggle_dap_keys()
         end,
       },
       {
@@ -537,69 +488,6 @@ return {
 
     -- require("ui").float_element(get_element_id_at_cursor())
 
-    -- Run DAP w/ args function
-    local function start_dap_with_args()
-      local filetype = vim.bo.filetype
-      -- Map filetypes to debug adapter types
-      local adapter_map = {
-        c = "codelldb",
-        cpp = "codelldb",
-        bash = "bash-debug-adapter",
-        python = "debugpy",
-        -- Add more mappings as needed
-      }
-      -- Get the debug adapter type for the current filetype
-      local adapter_type = adapter_map[filetype]
-      if not adapter_type then
-        print("No debug adapter for filetype: " .. filetype)
-        return
-      end
-      -- Check for makefile in the current working directory
-      local makefile_exists = vim.fn.filereadable("makefile") == 1 or vim.fn.filereadable("Makefile") == 1
-      if makefile_exists then
-        -- Run make command
-        local make_result = vim.fn.system("make")
-        print(make_result)
-
-        -- Check if make was successful
-        if vim.v.shell_error ~= 0 then
-          print("Make command failed. Do you want to continue? (y/n)")
-          local continue = vim.fn.input(""):lower()
-          if continue ~= "y" then
-            print("Debugging cancelled.")
-            return
-          end
-        end
-      else
-        print("No makefile found in the current directory. Skipping make command.")
-      end
-      -- Prompt user for program and arguments
-      local program = vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/", "file")
-
-      -- Ask if arguments are in a file or should be entered as a string
-      local arg_source = vim.fn.input("Load arguments from file (f) or enter as string (s)? ")
-      local args = {}
-
-      if arg_source:lower() == "f" then
-        -- Load arguments from file
-        local arg_file = vim.fn.input("Path to arguments file: ", vim.fn.getcwd() .. "/", "file")
-        table.insert(args, arg_file)
-      else
-        local arg_str = vim.fn.input("Arguments: ")
-        args = vim.split(arg_str, " ")
-      end
-
-      local config = {
-        type = adapter_type,
-        request = "launch",
-        program = program,
-        args = args,
-        cwd = "${workspaceFolder}",
-      }
-      dap.run(config)
-    end
-    local dap_keys_enabled = false
-
     -- Event Listeners
     dap.listeners.before.attach.dapui_config = function()
       ui.open()
@@ -608,45 +496,16 @@ return {
       ui.open()
     end
     dap.listeners.before.event_terminated.dapui_config = function()
-      toggle_dap_keys()
+      require("zedro.core.mappings").toggle_dap_keys()
       ui.close()
     end
     dap.listeners.before.event_exited.dapui_config = function()
-      toggle_dap_keys()
+      require("zedro.core.mappings").toggle_dap_keys()
       ui.close()
     end
     dap.listeners.after.event_initialized["dapui_config"] = function()
       ui.open()
-      toggle_dap_keys()
+      require("zedro.core.mappings").toggle_dap_keys()
     end
-    -- Global DAP keybinds
-    vim.keymap.set("n", "<C-\\>", ui.toggle, { desc = "DAP: Check last session results" })
-    vim.keymap.set("n", "<leader>tdk", toggle_dap_keys, { desc = "DAP: Toggle DAP keybinds" })
-    vim.keymap.set("n", "<leader>b", dap.toggle_breakpoint, { desc = "DAP: Toggle breakpoint" })
-    vim.keymap.set("n", "<A-\\>", start_dap_with_args, { desc = "DAP: Start w/ Args" })
-
-    vim.keymap.set("n", "<leader>pdo", function()
-      if vim.bo.filetype == "python" then
-        vim.api.nvim_command("PyrightOrganizeImports")
-      end
-    end, { desc = "DAP: Organize Imports" })
-
-    vim.keymap.set("n", "<leader>pdc", function()
-      if vim.bo.filetype == "python" then
-        require("dap-python").test_class()
-      end
-    end, { desc = "DAP: Debug python class" })
-
-    vim.keymap.set("n", "<leader>pdm", function()
-      if vim.bo.filetype == "python" then
-        require("dap-python").test_method()
-      end
-    end, { desc = "DAP: Debug python method" })
-
-    vim.keymap.set("n", "<leader>pds", function()
-      if vim.bo.filetype == "python" then
-        require("dap-python").debug_selection()
-      end
-    end, { desc = "DAP: Debug python selection" })
   end,
 }

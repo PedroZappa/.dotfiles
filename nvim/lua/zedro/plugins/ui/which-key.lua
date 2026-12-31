@@ -1,9 +1,6 @@
 return {
   "folke/which-key.nvim",
-  lazy = true,
-  keys = {
-    { "<leader>", mode = { "n", "v" } },
-  },
+  event = "VeryLazy",
   init = function()
     vim.o.timeout = true
     vim.o.timeoutlen = 300

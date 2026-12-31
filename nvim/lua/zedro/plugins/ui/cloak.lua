@@ -1,6 +1,7 @@
 return {
   "laytan/cloak.nvim",
   event = "VeryLazy",
+  cmd = "CloakToggle",
   config = function()
     require("cloak").setup({
       enabled = false,
@@ -31,6 +32,5 @@ return {
         },
       },
     })
-	vim.keymap.set("n", "<leader>ct", ":CloakToggle<CR>", { desc = "Toggle Privacy Cloak" })
   end,
 }

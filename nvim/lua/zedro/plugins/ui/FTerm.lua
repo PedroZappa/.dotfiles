@@ -17,18 +17,11 @@ return {
 		})
 
 		-- floating xtop
-		local htop = fterm:new({
+		fterm:new({
 			ftype = 'fterm_htop',
 			cmd = 'htop',
 			dimensions= dimensions,
 			border = 'rounded',
 		})
-		vim.keymap.set('n', '<leader>tt', function()
-			htop:toggle()
-		end)
-		--
-		-- Basic keybindings
-		vim.keymap.set('n', '<leader>tt', '<CMD>lua require("FTerm").toggle()<CR>')
-		vim.keymap.set('t', '<leader>tt', '<C-\\><C-n><CMD>lua require("FTerm").toggle()<CR>')
 	end,
 }

@@ -1,7 +1,7 @@
 local features = require("zedro.features")
 
 return {
-  "neph-iap/easycolor.nvim",
+  "vi013t/easycolor.nvim",
   enabled = features.colorizers,
   dependencies = { "stevearc/dressing.nvim" }, -- Optional, but provides better UI for editing the formatting template
   opts = {
@@ -27,5 +27,4 @@ return {
       default_format = "$X",
     },
   },
-  keys = { { "<C-c>", "<cmd>EasyColor<cr>", desc = "Color Picker" } },
 }

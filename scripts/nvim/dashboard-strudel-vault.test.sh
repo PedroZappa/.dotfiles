@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Regression checks for the Snacks dashboard "Open Strudel Vault" item.
-# Loads the real plugin spec in headless Neovim with a stubbed picker so no
-# user directories or pickers are touched.
+# Regression checks for the consolidated Snacks dashboard "Strudel Vault" item.
+# Loads the real plugin spec in headless Neovim with stubbed picker and select.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -19,13 +18,17 @@ local spec = dofile(os.getenv("SPEC"))
 local keys = spec.opts.dashboard.preset.keys
 local item
 for _, k in ipairs(keys) do
-  if k.desc == "Open Strudel Vault" then item = k end
+  if k.desc == "Strudel Vault" then item = k end
+  assert(k.desc ~= "New Strudel Buffer", "separate New Strudel Buffer item remains")
+  assert(k.desc ~= "Open Strudel Vault", "separate Open Strudel Vault item remains")
 end
 assert(item, "dashboard item missing")
-assert(item.key == "v", "unexpected key: " .. tostring(item.key))
+assert(item.key == "S", "unexpected key: " .. tostring(item.key))
 
 local picked = {}
 local notified = {}
+local choices = nil
+local prompt = nil
 _G.Snacks = {
   dashboard = {
     pick = function(cmd, opts)
@@ -37,14 +40,49 @@ local notify = vim.notify
 vim.notify = function(msg, level)
   notified[#notified + 1] = { msg = msg, level = level }
 end
+vim.ui.select = function(items, opts, on_choice)
+  choices = items
+  prompt = opts and opts.prompt
+  on_choice(items[tonumber(os.getenv("PICK"))], tonumber(os.getenv("PICK")))
+end
 
 local fixture = os.getenv("FIXTURE")
 local start = fixture .. "/start"
 local vault = fixture .. "/vault"
+local strdl_new_calls = 0
+vim.api.nvim_create_user_command("StrdlNew", function()
+  strdl_new_calls = strdl_new_calls + 1
+  vim.cmd("lcd " .. vim.fn.fnameescape(vault))
+  vim.cmd("ene | setfiletype strudel")
+end, {})
 
--- From an unrelated cwd, the item chdirs into the vault and picks there.
+-- The single item offers both actions and delegates New Strudel Buffer.
 vim.env.STRUDEL_VAULT_PATH = vault
 vim.fn.chdir(start)
+vim.env.PICK = "1"
+item.action()
+assert(
+  prompt == "Strudel Vault" and choices[1] == "New Strudel Buffer"
+    and choices[2] == "Open Strudel Vault",
+  "unexpected choice list: " .. vim.inspect({ prompt = prompt, choices = choices })
+)
+assert(strdl_new_calls == 1, "StrdlNew not called")
+assert(vim.fn.getcwd() == vault, "buffer cwd did not change to vault")
+assert(#notified == 0 and #picked == 0, "unexpected notification or picker")
+print("PASS New Strudel Buffer choice delegates to :StrdlNew")
+
+-- Fallback without :StrdlNew still opens a strudel buffer in the vault.
+vim.api.nvim_del_user_command("StrdlNew")
+vim.fn.chdir(start)
+item.action()
+assert(vim.fn.getcwd() == vault, "fallback cwd did not change to vault")
+assert(vim.bo.filetype == "strudel", "fallback filetype not strudel")
+assert(#notified == 0, "unexpected notification")
+print("PASS fallback opens a Strudel buffer with vault cwd")
+
+-- From an unrelated cwd, Open Strudel Vault chdirs and picks there.
+vim.fn.chdir(start)
+vim.env.PICK = "2"
 item.action()
 assert(vim.fn.getcwd() == vault, "cwd did not change to vault")
 assert(
@@ -52,7 +90,7 @@ assert(
   "picker not called with vault cwd"
 )
 assert(#notified == 0, "unexpected notification")
-print("PASS item chdirs and picks in the vault")
+print("PASS Open Strudel Vault choice chdirs and picks in the vault")
 
 -- Missing directory: notify an error, do not chdir or open a picker.
 vim.fn.chdir(start)

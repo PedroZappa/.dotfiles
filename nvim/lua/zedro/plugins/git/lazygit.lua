@@ -5,7 +5,5 @@ return {
 		"nvim-lua/plenary.nvim",
 	},
 	event = "VeryLazy",
-	keys = {
-		{ "<leader>ggg", "<cmd>LazyGit<cr>", desc = "LazyGit" },
-	},
+	cmd = "LazyGit",
 }
