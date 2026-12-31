@@ -54,8 +54,15 @@ model from the parent session. Hidden maintenance agents (`compaction`, `title`,
 | `/diag` | Read-only Linux diagnosis before proposing reversible fixes |
 | `/handoff` | Save structured session context under `~/.local/share/opencode/handoffs/` |
 | `/load-handoff` | Restore context and verify live workspace state |
+| `/formula` | Compact recipe to learn, explain, or define a topic; optionally save to the vault |
+| `/explain` | Three-level explanation plus metaphor; optionally save to the vault |
+| `/vault-note` | Record durable project decisions and findings in `Projects/<project-slug>/` |
+| `/vault-find` | Scoped read-only search of curated vault `*.md` notes |
+| `/vault-health` | Read-only link, frontmatter, and duplicate health report |
 
-Existing `/explain` and `/formula` now also pin cheap models.
+`/formula`, `/explain`, and `/vault-note` share one body template catalog
+(`note-templates.md`) and one save contract (`vault-protocol.md`). Each command
+pins a cheap model; see the tier table below.
 
 ### Command model tiers
 

@@ -237,6 +237,21 @@
       "action": "shell",
       "resource": "dnf install*",
       "effect": "ask"
+    },
+    {
+      "action": "external_directory",
+      "resource": "~/Documents/Zedros-Vault/*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "~/Documents/Zedros-Vault/*",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "~/Documents/Zedros-Vault/*",
+      "effect": "ask"
     }
   ],
   "compaction": {
@@ -254,8 +269,15 @@
   ],
   "instructions": [
     "~/.local/share/opencode/files/memory/personality.md",
-    "~/.local/share/opencode/files/memory/reusable-kit.md"
+    "~/.local/share/opencode/files/memory/reusable-kit.md",
+    "~/.dotfiles/opencode/vault-protocol.md"
   ],
+  "references": {
+    "vault": {
+      "path": "~/Documents/Zedros-Vault",
+      "description": "Personal Obsidian knowledge base. Consult for prior notes, decisions, and project logs; write here only on explicit request or via /formula, /explain, and /vault-note using note-templates.md and vault-protocol.md."
+    }
+  },
   "skills": [
     "~/.dotfiles/opencode/memory/skills"
   ],

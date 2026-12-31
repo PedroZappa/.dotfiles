@@ -6,7 +6,7 @@ NVIM ?= nvim
 BENCH_FILE ?= $(HOME)/.cache/nvim-bench.log
 COLORS_GEN := scripts/colors/generate.py
 
-.PHONY: help test check check-colors check-secrets check-memory memory-sync nvim-bench install colors
+.PHONY: help test check check-colors check-secrets check-memory memory-sync nvim-bench install wizard colors
 
 ##@ Help
 help: ## Show available targets
@@ -38,6 +38,10 @@ nvim-bench: ## Profile Neovim startup on a real Lua buffer
 	@$(NVIM) --headless nvim/lua/zedro/core/options.lua --startuptime "$(BENCH_FILE)" -c 'qa!' 2>/dev/null
 	@grep 'NVIM STARTED' "$(BENCH_FILE)"
 	@sort -t' ' -k3 -nr "$(BENCH_FILE)" | head -10
+
+##@ Interactive menus
+wizard: ## Run the opt-in Zedros-Vault workflow wizard (ARGS='--list' etc.)
+	@node scripts/opencode/vault-wizard.mjs $(ARGS)
 
 ##@ Runtime & tooling
 colors: ## Render generated color configs from colors/zedro-dracula.toml
