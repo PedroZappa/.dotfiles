@@ -146,9 +146,9 @@ return {
             action = ":lua Snacks.dashboard.pick('files', {cwd = vim.fn.stdpath('config')})",
           },
           {
-            icon = " ",
+            icon = "🌀",
             key = "S",
-            desc = "Strudel Vault",
+            desc = "Strudel",
             action = function()
               local actions = strudel_vault_actions()
               local labels = {}
