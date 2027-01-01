@@ -4,7 +4,9 @@
 
 case "$(uname -s)" in
     Darwin)
-        default_vault="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Zedros-Vault"
+        # Syncthing shares this plain local path; syncing the iCloud Obsidian
+        # folder would run two sync engines over the same files.
+        default_vault="$HOME/Documents/Zedros-Vault"
         default_lyrics="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/lyrics.vault"
         ;;
     *)
