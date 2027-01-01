@@ -61,6 +61,7 @@ accents from Neovim, and the 16 ANSI terminal colors. Templates live in
 - `ghostty/config`, `btop/themes/zedro-dracula.theme`, `zed/themes/dracula.json`
 - `waybar/style.css`, `eww/eww.scss`, `gtk/gtk-{3,4}.0/gtk.css`, `fuzzel.ini`, `fuzzel/fuzzel.ini`
 - `fzf/fzf.conf` (symlinked to `~/.config/fzf/fzf.conf`; `.zshenv` exports `FZF_DEFAULT_OPTS_FILE` so every fzf menu uses the palette)
+- `omarchy/zedro-dracula/colors.toml` (symlinked to `~/.config/omarchy/themes/zedro-dracula`; apply with `omarchy theme set zedro-dracula` so the whole desktop follows the palette)
 
 ```sh
 make colors        # regenerate after editing colors/zedro-dracula.toml

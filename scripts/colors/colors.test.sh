@@ -54,6 +54,7 @@ files = [
     'waybar/style.css', 'eww/eww.scss', 'zed/themes/dracula.json',
     'btop/themes/zedro-dracula.theme', 'fuzzel.ini', 'fuzzel/fuzzel.ini',
     'fzf/fzf.conf', 'scripts/tmux/choose-project.sh', 'scripts/colors.sh',
+    'omarchy/zedro-dracula/colors.toml',
 ]
 hex_re = re.compile(r'#([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?(?!\w)')
 bare_re = re.compile(r'(?<![A-Za-z0-9_#])[0-9A-Fa-f]{8}(?![A-Za-z0-9_])')
@@ -222,5 +223,55 @@ grep -q '\["\$HOME/.dotfiles/fzf"\]="\$HOME/.config/fzf"' scripts/arch/sym.sh \
 grep -q ' fzf ' scripts/setup.sh \
   || fail 'scripts/setup.sh is missing fzf from XDG configs'
 pass 'fzf loads the generated Zedro palette and both installers symlink it'
+
+# 13. Omarchy theme resolves to the Zedro ANSI map and both installers link it.
+if command -v omarchy-theme-color >/dev/null 2>&1; then
+  python3 - <<'PY' || fail 'Omarchy colors.toml does not resolve to the Zedro palette'
+import subprocess, tomllib
+from pathlib import Path
+p = tomllib.loads(Path('colors/zedro-dracula.toml').read_text())
+resolved = dict(
+    line.split('\t', 1)
+    for line in subprocess.check_output(
+        ['omarchy-theme-color', '--file', 'omarchy/zedro-dracula/colors.toml', '--all'],
+        text=True,
+    ).splitlines()
+)
+expected = {
+    'accent': p['accent']['green'],
+    'selection': p['accent']['selection'],
+    'background': p['accent']['surface'],
+    'foreground': p['base']['fg'],
+    'color0': p['accent']['surface'],
+    'color1': p['ansi']['red'],
+    'color2': p['ansi']['green'],
+    'color3': p['ansi']['yellow'],
+    'color4': p['ansi']['blue'],
+    'color5': p['ansi']['magenta'],
+    'color6': p['ansi']['cyan'],
+    'color7': p['ansi']['white'],
+    'color8': p['ansi']['bright_black'],
+    'color9': p['ansi']['bright_red'],
+    'color10': p['ansi']['bright_green'],
+    'color11': p['ansi']['bright_yellow'],
+    'color12': p['ansi']['bright_blue'],
+    'color13': p['ansi']['bright_magenta'],
+    'color14': p['ansi']['bright_cyan'],
+    'color15': p['ansi']['bright_white'],
+}
+for key, want in expected.items():
+    got = resolved.get(key, '').upper()
+    assert got == want.upper(), f'{key}: {got} != {want}'
+assert resolved['hyprland_active_border'] == 'green purple 45deg'
+print('Omarchy resolves the Zedro semantic and ANSI 16 palette')
+PY
+else
+  pass 'omarchy-theme-color unavailable; skipped Omarchy palette resolution check'
+fi
+grep -q 'link "\$DOTFILES/omarchy/zedro-dracula" "\${XDG_CONFIG_HOME:-\$HOME/.config}/omarchy/themes/zedro-dracula"' scripts/setup.sh \
+  || fail 'scripts/setup.sh does not link the Omarchy Zedro theme'
+grep -q '\["\$HOME/.dotfiles/omarchy/zedro-dracula/"\]="\$HOME/.config/omarchy/themes/zedro-dracula"' scripts/arch/sym.sh \
+  || fail 'scripts/arch/sym.sh does not link the Omarchy Zedro theme'
+pass 'both installers symlink the generated Omarchy Zedro theme'
 
 printf '%s\n' 'all color checks passed'

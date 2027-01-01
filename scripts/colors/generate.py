@@ -41,6 +41,7 @@ TARGETS = {
     "fzf/fzf.conf": "fzf.conf.tpl",
     "btop/themes/zedro-dracula.theme": "btop-zedro-dracula.theme.tpl",
     "zed/themes/dracula.json": "zed-dracula.json.tpl",
+    "omarchy/zedro-dracula/colors.toml": "omarchy-colors.toml.tpl",
 }
 
 PLACEHOLDER = re.compile(r"\{\{([a-z0-9_.]+(?::[0-9a-fA-F]{2})?)\}\}")

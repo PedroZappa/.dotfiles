@@ -49,6 +49,7 @@ if [[ $(uname -s) == Linux ]]; then
   for name in eww hypr waybar; do
     link "$DOTFILES/$name" "${XDG_CONFIG_HOME:-$HOME/.config}/$name"
   done
+  link "$DOTFILES/omarchy/zedro-dracula" "${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/themes/zedro-dracula"
 fi
 
 # OpenCode
