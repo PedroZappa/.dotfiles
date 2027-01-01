@@ -18,7 +18,7 @@ import { runWizard } from './wizard-runtime.mjs'
 
 /** Root of the vault under test; overridable for portable tests. */
 export const VAULT_ROOT = process.env.VAULT_WIZARD_ROOT
-  || path.join(os.homedir(), 'Documents', 'Zedros-Vault')
+  || path.join(os.homedir(), process.platform === 'darwin' ? 'Obsidian' : 'Documents', 'Zedros-Vault')
 
 /** Ordered escalation tiers from orientation to write-loop stress. */
 export const TIERS = Object.freeze([

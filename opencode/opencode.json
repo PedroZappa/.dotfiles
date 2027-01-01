@@ -256,6 +256,11 @@
     },
     {
       "action": "external_directory",
+      "resource": "~/Obsidian/Zedros-Vault/*",
+      "effect": "allow"
+    },
+    {
+      "action": "external_directory",
       "resource": "~/Documents/Zedros-Vault/*",
       "effect": "allow"
     },
@@ -266,8 +271,18 @@
     },
     {
       "action": "read",
+      "resource": "~/Obsidian/Zedros-Vault/*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
       "resource": "~/Documents/Zedros-Vault/*",
       "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "~/Obsidian/Zedros-Vault/*",
+      "effect": "ask"
     },
     {
       "action": "edit",
@@ -295,7 +310,7 @@
   ],
   "references": {
     "vault": {
-      "path": "~/Documents/Zedros-Vault",
+      "path": "~/Obsidian/Zedros-Vault",
       "description": "Personal Obsidian knowledge base. Consult for prior notes, decisions, and project logs; write here only on explicit request or via /formula, /explain, and /vault-note using note-templates.md and vault-protocol.md."
     }
   },

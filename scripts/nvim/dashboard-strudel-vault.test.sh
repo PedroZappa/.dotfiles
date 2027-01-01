@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SPEC="$ROOT/nvim/lua/zedro/plugins/ui/snacks.lua"
-FIXTURE="$(mktemp -d "${TMPDIR:-/tmp}/opencode/strudel-vault.XXXXXX")"
+FIXTURE="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/opencode/strudel-vault.XXXXXX")" && pwd -P)"
 trap 'rm -rf "$FIXTURE"' EXIT
 mkdir -p "$FIXTURE/vault" "$FIXTURE/start"
 

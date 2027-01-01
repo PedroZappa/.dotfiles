@@ -1,6 +1,6 @@
 # Syncthing vault hosting on the Home Assistant Raspberry Pi
 
-Status: **Option A live** on the Pi (`a0d7b954-syncthing`), the Linux host `zarchy`, and the daily git backup committer. The macOS peer setup is documented below.
+Status: **Option A live** on the Pi (`a0d7b954-syncthing`), the Linux host `zarchy`, the macOS peer `ZeeMac.local`, and the daily git backup committer.
 
 ## Goal
 
@@ -21,7 +21,7 @@ Consequence: two machines syncing at the same time cannot conflict over a snapsh
 
 1. **Home Assistant flavour:** HA OS (add-on ecosystem, restricted host filesystem) vs HA Supervised / HA Core on Raspberry Pi OS or Debian (normal `apt` services). This decides Option A or B.
 2. **Pi storage:** enough space for the vault (~1409 notes today, small) plus Syncthing's versioning database; check SD card wear if HA OS runs on SD.
-3. **Vault path on each machine:** `OBSIDIAN_VAULT_PATH` (exported via `~/.dotfiles/scripts/env/obsidian.sh`) points at `~/Documents/Zedros-Vault` on both Linux and macOS. Syncthing shares that exact folder on each laptop and `/share/Zedros-Vault` on the Pi. The macOS default was moved off the iCloud Obsidian folder to avoid two sync engines on the same files and to match `opencode/opencode.json`.
+3. **Vault path on each machine:** `OBSIDIAN_VAULT_PATH` (exported via `~/.dotfiles/scripts/env/obsidian.sh`) points at `~/Obsidian/Zedros-Vault` on macOS and `~/Documents/Zedros-Vault` on Linux; Syncthing shares that exact folder on each laptop and `/share/Zedros-Vault` on the Pi. macOS `Desktop & Documents in iCloud` is enabled, so `~/Documents` is iCloud-managed — the Syncthing vault deliberately lives in `~/Obsidian` outside iCloud to avoid two sync engines over the same files. `scripts/env/obsidian.sh` overrides stale inherited iCloud `OBSIDIAN_VAULT_PATH` values.
 4. **Network:** static Pi hostname/IP or mDNS; Syncthing relay allowed only if needed (LAN-only is preferable).
 
 ## Option A — Home Assistant OS with the official Syncthing add-on
@@ -78,14 +78,17 @@ Syncthing's per-folder ignores (`.stignore`, not git-tracked) on every peer:
 5. Stop running git pull/push as the live vault transport on the laptops. Git backup runs **daily from one designated machine only** (`zarchy`, via `~/.local/bin/vault-backup` and `~/.config/systemd/user/vault-backup.timer`): it checks for `.sync-conflict-*`, runs `project-usage sync`, fetches without pulling, and commits/pushes only if local history still contains `origin/main`. Other machines must not commit or push the vault, or the separate `.git` histories diverge.
 6. Verify each project's gitignored `.opencode-usage.md` shows the same merged numbers on every machine that has that repo checked out.
 
-## macOS peer setup
+## macOS peer setup (complete)
 
-Accept the Pi's share into a **fresh, empty** `~/Documents/Zedros-Vault` and let Syncthing copy down from the Pi first. Do not point it at the existing iCloud Obsidian vault — the Pi already holds the authoritative synced copy, and a divergent existing folder would generate `.sync-conflict-*` across the vault. Then open `~/Documents/Zedros-Vault` in Obsidian.
+The Pi's share was accepted into a fresh `~/Obsidian/Zedros-Vault` (outside iCloud) and synced down from the Pi first. The old iCloud vault remains only in `~/Library/Mobile Documents/.Trash/Zedros-Vault`; it is not an active sync peer. Open `~/Obsidian/Zedros-Vault` in Obsidian.
 
 - **Pi device:** `a0d7b954-syncthing` — `5MHTJ5E-NZFYF5Z-L4VJHFZ-R276TP3-XWA2JER-FD6TNR5-3QLZUWW-XTMCHQV`
 - **Linux device (`zarchy`):** `DRUDIXO-7ZZQN6I-W5YJNLU-2FX74VY-5GRT5YS-HZ2JPDZ-SOSUPN6-RT22SQW`
+- **macOS device (`ZeeMac.local`):** `PTRLUNY-ZWJ23W3-FU2ORWL-NLKMFRT-OR7GOLM-2CJHGIQ-MIZEUSJ-KE6KZAP`
 - **Folder ID:** `zedros-vault` · **Label:** `Zedros-Vault` · **Group:** `Obsidian` · **Type:** Send & Receive (never Receive Encrypted)
-- **Versioning:** Trash Can, 30 days · **Ignores:** the six `.stignore` lines above
+- **Folder path:** absolute `/Users/zedro/Obsidian/Zedros-Vault` in `~/Library/Application Support/Syncthing/config.xml` (never a cwd-relative path)
+- **Versioning:** Trash Can, 30 days · **Ignores:** the six `.stignore` lines above written to `~/Obsidian/Zedros-Vault/.stignore` (gitignored)
+- **Autostart:** LaunchAgent `~/Library/LaunchAgents/local.syncthing.plist` (`/opt/homebrew/bin/syncthing serve --no-browser --no-restart --home=... --log-file=...`, `WorkingDirectory=/Users/zedro/Obsidian`, `RunAtLoad`/`KeepAlive`); logs in `~/.local/state/syncthing/`
 - After the initial sync, run `project-usage sync` on macOS; `machines: N` in `Global Usage.md` should then count the macOS machine.
 - Do **not** enable a git backup committer on macOS; the daily committer on `zarchy` owns backups.
 

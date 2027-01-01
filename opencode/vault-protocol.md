@@ -1,6 +1,6 @@
 # Zedros-Vault knowledge base
 
-- The `vault` reference points to `~/Documents/Zedros-Vault` (Obsidian, Markdown + YAML frontmatter, `[[wikilinks]]`). Read `VAULT_INDEX.md` first to pick a domain MOC, then follow its core links. Read freely when prior notes or decisions are relevant; ask before editing or creating notes.
+- The `vault` reference points to `~/Obsidian/Zedros-Vault` on macOS (Syncthing-served, outside iCloud) and `~/Documents/Zedros-Vault` on Linux; resolve `OBSIDIAN_VAULT_PATH` from `~/.dotfiles/scripts/env/obsidian.sh` (Obsidian, Markdown + YAML frontmatter, `[[wikilinks]]`). Read `VAULT_INDEX.md` first to pick a domain MOC, then follow its core links. Read freely when prior notes or decisions are relevant; ask before editing or creating notes.
 - Default search scope is curated `*.md` notes: exclude `Inbox/`, `Archive/`, and `RAW/`, and never include non-Markdown attachments. Search those folders only when explicitly asked or when a folder is named in the request.
 - New project notes go under `Projects/<project-slug>/`. Use a descriptive filename and frontmatter matching the vault: `id`, `aliases`, `tags`, `type: project-note`, `created` (ISO date).
 - Prefer `[[wikilinks]]` to existing notes and links to authoritative project docs over duplicated detail. Never overwrite an existing note; append under a dated heading when extending it.
@@ -24,9 +24,9 @@ the full body before asking whether to save.
 `/formula`, `/explain`, and `/vault-note` all follow this contract when saving a
 note; `vault-protocol.md` is the single source of truth for vault writes.
 
-1. Resolve the vault path from `OBSIDIAN_VAULT_PATH` (currently
-   `~/Documents/Zedros-Vault`). If it is unset or empty and
-   `~/Documents/Zedros-Vault` does not exist, say so and ask whether to save in
+1. Resolve the vault path from `OBSIDIAN_VAULT_PATH` (macOS:
+   `~/Obsidian/Zedros-Vault`; Linux: `~/Documents/Zedros-Vault`). If it is unset
+   or empty and the default does not exist, say so and ask whether to save in
    the current working directory instead.
 2. Start at `VAULT_INDEX.md` and the relevant MOC. Search curated `*.md` notes
    for an existing note on the topic, aliases, or tags so the new note links

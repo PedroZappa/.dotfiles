@@ -157,7 +157,8 @@ export function defaultDbPath(env = process.env) {
 
 /** Resolve the Obsidian vault path. */
 export function defaultVaultPath(env = process.env) {
-  return env.OBSIDIAN_VAULT_PATH || path.join(os.homedir(), 'Documents', 'Zedros-Vault')
+  return env.OBSIDIAN_VAULT_PATH
+    || path.join(os.homedir(), process.platform === 'darwin' ? 'Obsidian' : 'Documents', 'Zedros-Vault')
 }
 
 /**

@@ -3,7 +3,8 @@
  * Read-only health report for an Obsidian Markdown vault.
  *
  * Usage: node vault-health.mjs [--vault <dir>] [--json] [--help]
- * Default vault: ~/Documents/Zedros-Vault
+ * Default vault: $OBSIDIAN_VAULT_PATH, else ~/Obsidian/Zedros-Vault (macOS)
+ * or ~/Documents/Zedros-Vault (Linux).
  * Exit status is 0 for a successful report; 1 for bad arguments or an unreadable vault.
  */
 import fs from 'node:fs'
@@ -13,7 +14,8 @@ import { fileURLToPath } from 'node:url'
 
 const SKIP_DIRS = new Set(['.git', '.obsidian'])
 const SHORT_CHARS = 60
-const DEFAULT_VAULT = path.join(os.homedir(), 'Documents', 'Zedros-Vault')
+const DEFAULT_VAULT = process.env.OBSIDIAN_VAULT_PATH
+  || path.join(os.homedir(), process.platform === 'darwin' ? 'Obsidian' : 'Documents', 'Zedros-Vault')
 
 /** Recursively collect Markdown files with their vault-relative POSIX paths. */
 function walkMarkdown(root) {

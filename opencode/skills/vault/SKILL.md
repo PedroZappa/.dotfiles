@@ -1,11 +1,11 @@
 ---
 name: Zedros-Vault Knowledge Base
-description: Search, consult, or write notes in ~/Documents/Zedros-Vault (the user's Obsidian knowledge base); use when recalling prior decisions, finding project notes, capturing durable project knowledge, or saving /formula and /explain concept notes.
+description: Search, consult, or write notes in the user's Obsidian knowledge base via OBSIDIAN_VAULT_PATH (macOS ~/Obsidian/Zedros-Vault, Linux ~/Documents/Zedros-Vault); use when recalling prior decisions, finding project notes, capturing durable project knowledge, or saving /formula and /explain concept notes.
 ---
 
 # Zedros-Vault Knowledge Base
 
-Root: `~/Documents/Zedros-Vault` (also registered as the `vault` reference). Git repo; do not commit it.
+Root: `OBSIDIAN_VAULT_PATH` (macOS `~/Obsidian/Zedros-Vault`, Linux `~/Documents/Zedros-Vault`; also registered as the `vault` reference). Syncthing-served live transport; git backup is owned by `zarchy` only. Do not commit the vault.
 
 ## Shape
 
