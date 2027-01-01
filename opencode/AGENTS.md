@@ -149,6 +149,8 @@ The following operations always require explicit user approval before execution:
 
 ### Git Policy
 
+Always develop on `dev`: before implementing any feature or fix, be on `dev` (or a short-lived branch based on `dev`), never on `main`. If a repository has no `dev` branch, ask before creating one. Release merges, tags and pushes to `main` remain explicit operator actions.
+
 Read-only Git inspection is permitted.
 
 Every Git command that modifies repository state requires explicit, per-command approval.
