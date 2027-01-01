@@ -1,6 +1,6 @@
 local function find_python_binary()
   -- Get Neovim's builtin filesystem API ('uv' in Neovim 0.10+)
-  local uv = vim.loop
+  local uv = vim.uv or vim.loop
   local cwd = vim.fn.getcwd()
   local python_candidates = {
     cwd .. "/.venv/bin/python",             -- Unix virtualenv
@@ -45,12 +45,8 @@ return {
       },
       config = function(_, opts)
         local path = find_python_binary()
-        require("dap-python").setup(uv)
+        require("dap-python").setup(path)
       end,
-      -- config = function()
-      --   local path = vim.fn.getcwd() .. '/.venv/bin/python'
-      --   require('dap-python').setup(path)
-      -- end
     },
     {
       "Joakker/lua-json5",
@@ -75,7 +71,7 @@ return {
     -- https://github.com/jay-babu/mason-nvim-dap.nvim
     require("mason-nvim-dap").setup({
       automatic_installation = true, -- Attempts to set reasonable defaults
-      ensure_installed = { "codelldm", "cppdbg", "bash", "python" },
+      ensure_installed = { "codelldb", "cppdbg", "bash", "python" },
       -- see :help mason-nvim-dap on how to create custom handlers
       handlers = {
         function(config)
@@ -110,7 +106,7 @@ return {
         -- This requires special handling of 'run_last', see
         -- https://github.com/mfussenegger/nvim-dap/issues/1025#issuecomment-1695852355
         program = function()
-          return dap_utils.pick_file(exec_opts)
+          return require("dap.utils").pick_file()
         end,
       },
       {
@@ -211,7 +207,7 @@ return {
         -- This requires special handling of 'run_last', see
         -- https://github.com/mfussenegger/nvim-dap/issues/1025#issuecomment-1695852355
         program = function()
-          return dap_utils.pick_file(exec_opts)
+          return require("dap.utils").pick_file()
         end,
       },
       {
