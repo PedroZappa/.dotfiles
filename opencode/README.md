@@ -23,6 +23,7 @@ specialist review, and maintenance — uses cheap Go models led by Hy4.1 Flash.
 | Primary orchestration | `claude`, `gpt` | `opencode-go/claude-haiku-5-5#xhigh`, `opencode-go/gpt-6-luna#xhigh` | `primary` | Critical, high-importance orchestration only |
 | Command coordination | `orchestrator` | `opencode-go/hy4-flash#high` | `primary` | Cheap command moderation with subagent delegation |
 | Analysis / implementation | `plan`, `build` (default) | `opencode-go/hy4-flash#high` | `primary` | Read-only analysis and design; implementation and checks |
+| Read-only triage | `scout` | `opencode-go/hy4-flash` | `primary` | Minimal-prompt project state and TODO triage for `/next` |
 | Background subagents | `explore`, `general` | `opencode-go/deepseek-v4.1-flash#low`, `opencode-go/hy4-flash#high` | `subagent` | Fast codebase search; delegated implementation and testing |
 | Panel | `panel-claude`, `panel-gpt`, `panel-gemini`, `panel-deepseek-pro` | `opencode-go/claude-haiku-5-5#high`, `opencode-go/gpt-6-luna#high`, `opencode-go/gemini-4-argon#high`, `opencode-go/deepseek-v4-pro#high` | `all` | Four independent, web-enabled, read-only panelists matching their names |
 | Teaching | `mentor` | `opencode-go/hy4-flash#high` | `primary` | Socratic explanations, opt-in progressive hints, feedback without implementing |
@@ -48,6 +49,8 @@ model from the parent session. Hidden maintenance agents (`compaction`, `title`,
 | `/council` | Three rounds: independent proposals, anonymised criticism, secret ballot; preserves minority opinions |
 | `/evidence` | Four parallel literature reviews, source verification, deduplication, uncertainty assessment |
 | `/mentor` | Switch to teaching mode (agent `mentor`) |
+| `/next` | Read-only project state + TODO triage with a ranked, decision-ready next action |
+| `/task` | Pick a row from `/next`'s ranked table, attach rules, and write a task contract before implementation |
 | `/check` | Run tests and checks, diagnose failures, fix with regression coverage |
 | `/commit` | Structured Conventional Commit after explicit approval |
 | `/open-pr` | Draft PR title/body and checklist; no push or creation before approval |
@@ -73,19 +76,30 @@ ensures the frontier `claude` agent is never shown running a cheap model.
 
 | Tier | Model | Commands |
 | --- | --- | --- |
-| Mechanical | `opencode-go/hy4-flash` | `/commit`, `/handoff`, `/load-handoff`, `/formula` |
-| Synthesis / coordination | `opencode-go/hy4-flash#high` | `/check`, `/diag`, `/open-pr`, `/explain`, `/mentor`, `/compare`, `/council`, `/evidence` |
+| Mechanical | `opencode-go/hy4-flash` | `/next`, `/commit`, `/handoff`, `/load-handoff`, `/formula` |
+| Synthesis / coordination | `opencode-go/hy4-flash#high` | `/task`, `/check`, `/diag`, `/open-pr`, `/explain`, `/mentor`, `/compare`, `/council`, `/evidence` |
 
 In `/compare`, `/council`, and `/evidence`, `orchestrator` runs the moderator
 (prompting, anonymising, tallying, synthesising) while the four `panel-*`
 subagents run their distinct named models. Specialist subagents invoked by
 `/check`, `/diag`, and `/evidence` pin `opencode-go/hy4-flash#high`.
 
+### Token efficiency
+
+- `reusable-kit` is an on-demand skill (`opencode/memory/skills/reusable-kit.md`
+  symlinks to `files/memory/reusable-kit.md`) rather than an always-loaded
+  instruction, saving ~1,100 words on every session start.
+- `compaction.background` is `false` so unused speculative summaries are not
+  billed, and `compaction.keep.tokens` is `8000` (down from `15000`) to resend
+  less exact history after compaction; older detail stays in the summary.
+- `/next` runs on the read-only `scout` agent with capped tool output and a
+  short answer budget; it never delegates, edits, or runs the test gate.
+
 ## Skills
 
-`code-review`, `software-architecture`, `tdd`, `office-documents`, and
-`linux-theming` provide on-demand expertise alongside the built-in and
-Omarchy skills.
+`code-review`, `software-architecture`, `tdd`, `office-documents`,
+`linux-theming`, and `reusable-kit` provide on-demand expertise alongside the
+built-in and Omarchy skills.
 
 ## Audio inspection
 

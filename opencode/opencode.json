@@ -57,6 +57,17 @@
         { "action": "question", "resource": "*", "effect": "deny" }
       ]
     },
+    "scout": {
+      "model": "opencode-go/hy4-flash",
+      "description": "Read-only, minimal-prompt project state and task triage for /next.",
+      "system": "You produce decision-ready read-only project briefs. Use read, glob, grep, and read-only git commands only. Never edit files, run modifying commands, or delegate. Cite exact sources and distinguish confirmed facts from assumptions.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "websearch", "resource": "*", "effect": "deny" }
+      ]
+    },
     "compaction": {
       "model": "opencode-go/hy4-flash"
     },
@@ -136,6 +147,11 @@
     {
       "action": "shell",
       "resource": "git remote -v",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git stash list",
       "effect": "allow"
     },
     {
@@ -244,6 +260,11 @@
       "effect": "allow"
     },
     {
+      "action": "external_directory",
+      "resource": "~/.local/share/opencode/handoffs/*",
+      "effect": "allow"
+    },
+    {
       "action": "read",
       "resource": "~/Documents/Zedros-Vault/*",
       "effect": "allow"
@@ -256,8 +277,9 @@
   ],
   "compaction": {
     "auto": true,
+    "background": false,
     "keep": {
-      "tokens": 15000
+      "tokens": 8000
     }
   },
   "websearch": {
@@ -269,7 +291,6 @@
   ],
   "instructions": [
     "~/.local/share/opencode/files/memory/personality.md",
-    "~/.local/share/opencode/files/memory/reusable-kit.md",
     "~/.dotfiles/opencode/vault-protocol.md"
   ],
   "references": {
