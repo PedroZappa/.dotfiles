@@ -76,6 +76,7 @@ end
 
 return {
   'PedroZappa/strdl-nvim',
+  dev = true,
   main = 'strdl',
   -- ftdetect must run before FileType; do not lazy-load on FileType alone.
   lazy = false,
