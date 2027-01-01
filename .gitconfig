@@ -17,8 +17,10 @@
 	pf = push --force-with-lease
 	undo = reset --soft HEAD^
 	amend = commit --amend
+[merge]
+	ff = false
 [pull]
-	rebase = true
+	rebase = false
 [fetch]
 	prune = true
 [rebase]

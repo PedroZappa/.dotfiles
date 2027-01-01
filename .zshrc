@@ -184,7 +184,7 @@ alias gls='git pull && git submodule update --recursive --progress'
 alias gcl='git clone'
 alias gco='git checkout'
 alias gcb='git checkout -b'
-alias glgg='git log --oneline --parents --graph --all'
+alias glgg='git log --oneline --parents --graph --all --decorate'
 alias gm='git merge --stat --log'
 
 # Live GitHub Actions list with coloured statuses. Defaults to the current
