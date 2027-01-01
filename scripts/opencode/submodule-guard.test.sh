@@ -19,6 +19,11 @@ git -C "$WORK/mem" commit -qm base
 git -C "$WORK/mem" branch -M main
 git -C "$WORK/mem" push -q -u origin main
 BASE="$(git -C "$WORK/mem" rev-parse HEAD)"
+printf 'second\n' > "$WORK/mem/second.txt"
+git -C "$WORK/mem" add second.txt
+git -C "$WORK/mem" commit -qm second
+git -C "$WORK/mem" push -q origin main
+SECOND="$(git -C "$WORK/mem" rev-parse HEAD)"
 
 git -C "$WORK" init -q "$WORK/super"
 git -C "$WORK/super" config user.email test@example.com
@@ -54,32 +59,56 @@ expect_fail() {
   fi
 }
 
+set_pin() {
+  git -C "$WORK/super" update-index --cacheinfo "160000,$1,opencode/memory"
+}
+
 expect_pass 'clean main with pushed pin'
 
+# Unrelated commits (staged or not) are not blocked by local submodule state.
 printf 'dirty\n' >> "$MEM/note.txt"
-expect_fail 'uncommitted submodule content' 'uncommitted changes'
+expect_pass 'unrelated commit ignores dirty submodule'
+printf 'change\n' > "$WORK/super/unrelated.txt"
+git -C "$WORK/super" add unrelated.txt
+expect_pass 'staged unrelated commit ignores dirty submodule'
+set_pin "$SECOND"
+expect_fail 'pointer update still checks dirty submodule' 'uncommitted changes'
+set_pin "$BASE"
 git -C "$MEM" checkout -q -- note.txt
 
 git -C "$MEM" checkout -q --detach HEAD
-expect_fail 'detached HEAD' 'not on main'
+expect_pass 'unrelated commit ignores detached HEAD'
+set_pin "$SECOND"
+expect_fail 'pointer update still checks detached HEAD' 'not on main'
+set_pin "$BASE"
 git -C "$MEM" checkout -q main
 
 printf 'local\n' >> "$MEM/note.txt"
 git -C "$MEM" commit -qam 'local coda'
 UNPUSHED="$(git -C "$MEM" rev-parse HEAD)"
-expect_fail 'unpushed commit on main' 'commits not on origin/main'
-
+expect_pass 'unrelated commit ignores unpushed memory HEAD'
+set_pin "$UNPUSHED"
+expect_fail 'pointer update still checks unpushed HEAD' 'commits not on origin/main'
+if out="$(GUARD_MODE=pre-push GUARD_REPO="$WORK/super" "$GUARD" 2>&1)"; then
+  printf 'FAIL pre-push ignored unpushed memory HEAD\n' >&2
+  exit 1
+elif [[ "$out" == *"commits not on origin/main"* ]]; then
+  printf 'PASS pre-push checks local state\n'
+else
+  printf 'FAIL pre-push wrong diagnostic: %s\n' "$out" >&2
+  exit 1
+fi
 git -C "$MEM" reset -q --hard origin/main
-git -C "$WORK/super" update-index --cacheinfo "160000,$UNPUSHED,opencode/memory"
+
 expect_fail 'staged gitlink pins unpushed commit' 'staged gitlink pins'
-git -C "$WORK/super" update-index --cacheinfo "160000,$BASE,opencode/memory"
+set_pin "$BASE"
 expect_pass 'recovered clean state'
 
 # Remediation: allow a commit that replaces a stale HEAD pin with a pushed one.
-git -C "$WORK/super" update-index --cacheinfo "160000,$UNPUSHED,opencode/memory"
+set_pin "$UNPUSHED"
 git -C "$WORK/super" commit -qm 'pin unpushed commit'
 expect_fail 'stale HEAD pin' 'superproject HEAD pins'
-git -C "$WORK/super" update-index --cacheinfo "160000,$BASE,opencode/memory"
+set_pin "$BASE"
 expect_pass 'remediation stage with valid pin'
 if out="$(GUARD_MODE=pre-push GUARD_REPO="$WORK/super" "$GUARD" 2>&1)"; then
   printf 'FAIL pre-push ignores stale HEAD pin\n' >&2
@@ -87,7 +116,7 @@ if out="$(GUARD_MODE=pre-push GUARD_REPO="$WORK/super" "$GUARD" 2>&1)"; then
 else
   printf 'PASS pre-push blocks stale HEAD pin despite staged fix\n'
 fi
-git -C "$WORK/super" update-index --cacheinfo "160000,$BASE,opencode/memory"
+set_pin "$BASE"
 
 if out="$(GIT_DIR="$WORK/super/.git" GIT_INDEX_FILE=.git/index GUARD_REPO="$WORK/super" "$GUARD" 2>&1)"; then
   printf 'PASS hook env does not leak into submodule\n'

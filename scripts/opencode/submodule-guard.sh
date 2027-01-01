@@ -2,6 +2,10 @@
 # Read-only guard for the private agent-memory submodule.
 # Fails when the main repo would commit or push a gitlink pinning a commit
 # that is dirty, detached, or unavailable on the submodule's origin/main.
+# Local submodule state (branch, cleanliness, pushed HEAD) is checked only
+# when the gitlink is staged or in pre-push, so unrelated superproject work
+# is not blocked while a private memory sync is in progress. Pin validation
+# still runs on every commit and push.
 # Used by scripts/opencode/pre-commit, pre-push and `make check-submodule`.
 set -euo pipefail
 
@@ -26,29 +30,6 @@ fail() {
   exit 1
 }
 
-for state in rebase-merge rebase-apply; do
-  [[ -e "$GIT_DIR/$state" ]] && fail "rebase in progress in $MEM"
-done
-
-branch="$(git -C "$MEM" symbolic-ref -q --short HEAD || true)"
-[[ "$branch" == "main" ]] || fail "memory submodule HEAD is not on main (got '${branch:-detached}')"
-
-status="$(git -C "$MEM" status --porcelain --untracked-files=no)"
-[[ -z "$status" ]] || fail "uncommitted changes in $MEM"
-
-git -C "$MEM" rev-parse --verify -q refs/remotes/origin/main >/dev/null \
-  || fail "origin/main missing in $MEM (fetch first)"
-
-git -C "$MEM" merge-base --is-ancestor HEAD origin/main \
-  || fail "memory submodule HEAD has commits not on origin/main (push first)"
-
-check_pin() {
-  local label="$1" sha="$2"
-  [[ -n "$sha" && "$sha" != 0000000000000000000000000000000000000000 ]] || return 0
-  git -C "$MEM" merge-base --is-ancestor "$sha" origin/main \
-    || fail "$label pins $sha, which is not on memory origin/main"
-}
-
 pinned_head="$(git -C "$REPO" ls-tree HEAD opencode/memory | awk 'NF == 4 && $2 == "commit" {print $3}')"
 pinned_index="$(git -C "$REPO" ls-files --stage -- opencode/memory | awk '$1 == "160000" {print $2}')"
 
@@ -57,6 +38,31 @@ pinned_index="$(git -C "$REPO" ls-files --stage -- opencode/memory | awk '$1 == 
 updating_pin=0
 if [[ -n "$pinned_index" && "$pinned_index" != "$pinned_head" ]]; then
   updating_pin=1
+fi
+
+check_pin() {
+  local label="$1" sha="$2"
+  [[ -n "$sha" && "$sha" != 0000000000000000000000000000000000000000 ]] || return 0
+  git -C "$MEM" merge-base --is-ancestor "$sha" origin/main \
+    || fail "$label pins $sha, which is not on memory origin/main"
+}
+
+if [[ "$updating_pin" -eq 1 || "${GUARD_MODE:-check}" == "pre-push" ]]; then
+  for state in rebase-merge rebase-apply; do
+    [[ -e "$GIT_DIR/$state" ]] && fail "rebase in progress in $MEM"
+  done
+
+  branch="$(git -C "$MEM" symbolic-ref -q --short HEAD || true)"
+  [[ "$branch" == "main" ]] || fail "memory submodule HEAD is not on main (got '${branch:-detached}')"
+
+  status="$(git -C "$MEM" status --porcelain --untracked-files=no)"
+  [[ -z "$status" ]] || fail "uncommitted changes in $MEM"
+
+  git -C "$MEM" rev-parse --verify -q refs/remotes/origin/main >/dev/null \
+    || fail "origin/main missing in $MEM (fetch first)"
+
+  git -C "$MEM" merge-base --is-ancestor HEAD origin/main \
+    || fail "memory submodule HEAD has commits not on origin/main (push first)"
 fi
 
 if [[ "$updating_pin" -eq 0 || "${GUARD_MODE:-check}" == "pre-push" ]]; then
