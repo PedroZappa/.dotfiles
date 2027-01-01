@@ -2,5 +2,4 @@
 # Git pre-commit hook installed by scripts/setup.sh.
 set -euo pipefail
 REPO="$(git rev-parse --show-toplevel)"
-"$REPO/scripts/opencode/security-check.sh"
-exec "$REPO/scripts/opencode/submodule-guard.sh"
+exec "$REPO/scripts/opencode/security-check.sh"

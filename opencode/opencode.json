@@ -315,7 +315,7 @@
     }
   },
   "skills": [
-    "~/.dotfiles/opencode/memory/skills"
+    "~/.local/share/opencode/agent-memory/skills"
   ],
   "experimental": {
     "home_memory": true
