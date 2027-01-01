@@ -54,12 +54,6 @@ vim.cmd([[
   augroup END
 ]])
 
--- disable IBL plugin on Markdown files
-vim.api.nvim_create_autocmd({ "FileType" }, {
-  pattern = { "markdown" },
-  command = "IBLDisable",
-})
---
 -- Conceal in Neorg
 vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter" }, {
   pattern = { "*.norg" },
