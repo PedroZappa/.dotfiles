@@ -53,7 +53,7 @@ files = [
     'ghostty/config', 'hypr/hyprland.conf', 'hypr/colors/dracula.conf',
     'waybar/style.css', 'eww/eww.scss', 'zed/themes/dracula.json',
     'btop/themes/zedro-dracula.theme', 'fuzzel.ini', 'fuzzel/fuzzel.ini',
-    'scripts/tmux/choose-project.sh', 'scripts/colors.sh',
+    'fzf/fzf.conf', 'scripts/tmux/choose-project.sh', 'scripts/colors.sh',
 ]
 hex_re = re.compile(r'#([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?(?!\w)')
 bare_re = re.compile(r'(?<![A-Za-z0-9_#])[0-9A-Fa-f]{8}(?![A-Za-z0-9_])')
@@ -199,5 +199,28 @@ pass 'tmux loads .tmux.conf with expanded global palette variables'
 TERM=xterm-256color STARSHIP_CONFIG="$ROOT/starship.toml" starship print-config >/dev/null \
   || fail 'starship.toml is invalid'
 pass 'starship.toml parses with palette hex styles'
+
+# 12. fzf parses the generated Zedro palette and both installers link it.
+FZF_DEFAULT_OPTS_FILE="$ROOT/fzf/fzf.conf" fzf --filter=zedro <<< $'zedro\ndracula' \
+  >/dev/null 2>&1 || fail 'fzf rejected fzf/fzf.conf'
+python3 - <<'PY' || fail 'fzf/fzf.conf does not use Zedro accents'
+from pathlib import Path
+line = next(l for l in Path('fzf/fzf.conf').read_text().splitlines() if l.startswith('--color='))
+for token in ('bg:#000000', 'bg+:#674B94', 'hl+:#34EB43', 'prompt:#E8EB34',
+              'pointer:#34EB43', 'border:#8426FF', 'preview-bg:#000001'):
+    assert token in line, f'missing Zedro accent {token}'
+assert 'bg:#282A36' not in line, 'vanilla Dracula background found'
+PY
+grep -q 'export FZF_DEFAULT_OPTS_FILE="\$XDG_CONFIG_HOME/fzf/fzf.conf"' .zshenv \
+  || fail '.zshenv does not export FZF_DEFAULT_OPTS_FILE'
+grep -q 'FZF_DEFAULT_OPTS_FILE' scripts/tmux/choose-project.sh \
+  || fail 'choose-project.sh does not use the generated fzf palette'
+! grep -q 'DRACULA_COLORS\|--color=' scripts/tmux/choose-project.sh \
+  || fail 'choose-project.sh overrides the global fzf palette'
+grep -q '\["\$HOME/.dotfiles/fzf"\]="\$HOME/.config/fzf"' scripts/arch/sym.sh \
+  || fail 'scripts/arch/sym.sh is missing the fzf symlink'
+grep -q ' fzf ' scripts/setup.sh \
+  || fail 'scripts/setup.sh is missing fzf from XDG configs'
+pass 'fzf loads the generated Zedro palette and both installers symlink it'
 
 printf '%s\n' 'all color checks passed'

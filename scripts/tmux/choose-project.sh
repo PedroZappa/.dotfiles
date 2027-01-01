@@ -79,13 +79,14 @@ while IFS= read -r git_path; do
 done < <(find "$ROOT" -mindepth 1 -maxdepth "$((MAXDEPTH + 1))" -name .git -print | sort)
 [[ ${#candidates[@]} -gt 0 ]] || { echo "choose-project: no git repos found under $ROOT" >&2; exit 1; }
 
-# Dracula palette (matches ~/.dotfiles/hypr/colors/dracula.conf).
-# fzf palette from colors/zedro-dracula.toml (Zedro Dracula)
-DRACULA_COLORS='fg:#F8F8F2,bg:#282A36,hl:#BD93F9,fg+:#F8F8F2,bg+:#44475A,hl+:#50FA7B,info:#8BE9FD,prompt:#FF79C6,pointer:#50FA7B,marker:#FFB86C,spinner:#BD93F9,header:#6272A4,border:#6272A4,preview-bg:#21222C,preview-border:#44475A,gutter:-1'
+# Use the generated Zedro Dracula fzf palette (colors/zedro-dracula.toml).
+# tmux servers can predate .zshenv, so fall back to the dotfiles path.
+if [[ ! -r ${FZF_DEFAULT_OPTS_FILE:-} ]]; then
+    export FZF_DEFAULT_OPTS_FILE="${DOTFILES:-$HOME/.dotfiles}/fzf/fzf.conf"
+fi
 
 fzf_args=(
     --delimiter=$'\t' --with-nth=1 --nth=1
-    --color="$DRACULA_COLORS"
     --prompt="$PROMPT" --exit-0 --select-1
     --history="$HISTORY"
     --preview='git -C {2} status --short; git -C {2} log -1 --format="%h %ad %s" --date=short'

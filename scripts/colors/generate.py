@@ -38,6 +38,7 @@ TARGETS = {
     "gtk/gtk-4.0/gtk.css": "gtk4.css.tpl",
     "fuzzel.ini": "fuzzel.ini.tpl",
     "fuzzel/fuzzel.ini": "fuzzel-opaque.ini.tpl",
+    "fzf/fzf.conf": "fzf.conf.tpl",
     "btop/themes/zedro-dracula.theme": "btop-zedro-dracula.theme.tpl",
     "zed/themes/dracula.json": "zed-dracula.json.tpl",
 }

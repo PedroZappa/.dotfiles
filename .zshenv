@@ -95,6 +95,9 @@ export PAGER="bat"
 export TERMINAL="ghostty"
 export BROWSER="chromium"
 
+# fzf palette from colors/zedro-dracula.toml (generated into ~/.config/fzf/fzf.conf)
+export FZF_DEFAULT_OPTS_FILE="$XDG_CONFIG_HOME/fzf/fzf.conf"
+
 ###########
 ### Nix ###
 ###########

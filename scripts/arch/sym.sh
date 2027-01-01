@@ -54,6 +54,7 @@ declare -A FILES=(
     ["$HOME/.dotfiles/.editorconfig"]="$HOME/.editorconfig"
     ["$HOME/.dotfiles/.vimrc"]="$HOME/.vimrc"
     ["$HOME/.dotfiles/nvim/"]="$HOME/.config/nvim"
+    ["$HOME/.dotfiles/fzf"]="$HOME/.config/fzf"
     ["$HOME/.dotfiles/.clang-format"]="$HOME/.clang-format"
     # ["$HOME/.dotfiles/.tmux.conf.local"]="$HOME/.tmux.conf.local"
     ["$HOME/.dotfiles/.tmux.conf"]="$HOME/.tmux.conf"
