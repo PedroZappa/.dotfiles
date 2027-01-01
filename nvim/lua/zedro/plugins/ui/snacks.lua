@@ -5,22 +5,45 @@ local function strudel_vault_dir()
   return (env and env ~= "" and env) or vim.fn.expand("~/C0D3/STRUDEL/strudel.vault")
 end
 
+-- Daily compositions follow <vault>/daily/YYMMDD.strdl; collisions increment a
+-- dot suffix (.2, .3, ...) before the extension.
+local function strudel_daily_path(vault)
+  local daily = vim.fs.joinpath(vault, "daily")
+  if vim.fn.isdirectory(daily) == 0 and vim.fn.mkdir(daily, "p") ~= 1 then
+    return nil, "Could not create daily folder: " .. daily
+  end
+  local stamp = os.date("%y%m%d")
+  local path = vim.fs.joinpath(daily, stamp .. ".strdl")
+  local suffix = 2
+  while vim.fn.filereadable(path) == 1 or vim.fn.isdirectory(path) == 1 do
+    path = vim.fs.joinpath(daily, stamp .. "." .. suffix .. ".strdl")
+    suffix = suffix + 1
+  end
+  return path
+end
+
 local function strudel_vault_actions()
   return {
     {
       text = "New Strudel Buffer",
       action = function()
         local dir = strudel_vault_dir()
-        if vim.fn.exists(":StrdlNew") ~= 0 then
-          vim.cmd("StrdlNew")
-        else
-          if vim.fn.isdirectory(dir) == 0 then
-            vim.notify("Strudel vault not found: " .. dir, vim.log.levels.ERROR)
-            return
-          end
-          vim.cmd("lcd " .. vim.fn.fnameescape(dir))
-          vim.cmd("ene | setfiletype strudel")
+        if vim.fn.isdirectory(dir) == 0 then
+          vim.notify("Strudel vault not found: " .. dir, vim.log.levels.ERROR)
+          return
         end
+        local path, err = strudel_daily_path(dir)
+        if not path then
+          vim.notify(err, vim.log.levels.ERROR)
+          return
+        end
+        if vim.fn.writefile({}, path) ~= 0 then
+          vim.notify("Could not create " .. path, vim.log.levels.ERROR)
+          return
+        end
+        vim.cmd("lcd " .. vim.fn.fnameescape(dir))
+        vim.cmd("edit " .. vim.fn.fnameescape(path))
+        vim.bo.filetype = "strudel"
       end,
     },
     {

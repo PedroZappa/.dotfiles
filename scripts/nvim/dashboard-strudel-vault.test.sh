@@ -49,14 +49,10 @@ end
 local fixture = os.getenv("FIXTURE")
 local start = fixture .. "/start"
 local vault = fixture .. "/vault"
-local strdl_new_calls = 0
-vim.api.nvim_create_user_command("StrdlNew", function()
-  strdl_new_calls = strdl_new_calls + 1
-  vim.cmd("lcd " .. vim.fn.fnameescape(vault))
-  vim.cmd("ene | setfiletype strudel")
-end, {})
+local stamp = os.date("%y%m%d")
+local daily = vault .. "/daily"
 
--- The single item offers both actions and delegates New Strudel Buffer.
+-- The single item offers both actions and creates a dated daily composition.
 vim.env.STRUDEL_VAULT_PATH = vault
 vim.fn.chdir(start)
 vim.env.PICK = "1"
@@ -66,19 +62,35 @@ assert(
     and choices[2] == "Open Strudel Vault",
   "unexpected choice list: " .. vim.inspect({ prompt = prompt, choices = choices })
 )
-assert(strdl_new_calls == 1, "StrdlNew not called")
+local first = daily .. "/" .. stamp .. ".strdl"
+local function current_file()
+  return vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":p")
+end
+assert(current_file() == first, "unexpected buffer name: " .. current_file())
+assert(vim.fn.filereadable(first) == 1, "dated file not created")
 assert(vim.fn.getcwd() == vault, "buffer cwd did not change to vault")
+assert(vim.bo.filetype == "strudel", "filetype not strudel")
 assert(#notified == 0 and #picked == 0, "unexpected notification or picker")
-print("PASS New Strudel Buffer choice delegates to :StrdlNew")
+print("PASS New Strudel Buffer creates daily/YYMMDD.strdl")
 
--- Fallback without :StrdlNew still opens a strudel buffer in the vault.
-vim.api.nvim_del_user_command("StrdlNew")
+-- Collision increments a dot suffix before the extension.
 vim.fn.chdir(start)
 item.action()
-assert(vim.fn.getcwd() == vault, "fallback cwd did not change to vault")
-assert(vim.bo.filetype == "strudel", "fallback filetype not strudel")
+local second = daily .. "/" .. stamp .. ".2.strdl"
+assert(current_file() == second, "unexpected second buffer name: " .. current_file())
+assert(vim.fn.filereadable(second) == 1, "second dated file not created")
+assert(vim.fn.getcwd() == vault, "buffer cwd did not change to vault")
+assert(vim.bo.filetype == "strudel", "second filetype not strudel")
 assert(#notified == 0, "unexpected notification")
-print("PASS fallback opens a Strudel buffer with vault cwd")
+print("PASS collision creates daily/YYMMDD.2.strdl")
+
+vim.fn.chdir(start)
+item.action()
+local third = daily .. "/" .. stamp .. ".3.strdl"
+assert(current_file() == third, "unexpected third buffer name: " .. current_file())
+assert(vim.fn.filereadable(third) == 1, "third dated file not created")
+assert(#notified == 0, "unexpected notification")
+print("PASS second collision creates daily/YYMMDD.3.strdl")
 
 -- From an unrelated cwd, Open Strudel Vault chdirs and picks there.
 vim.fn.chdir(start)
