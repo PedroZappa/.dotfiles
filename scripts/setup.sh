@@ -40,7 +40,7 @@ for name in .clang-format .editorconfig .gdbinit .gitconfig .mcphost.json \
 done
 
 # XDG configs
-for name in atuin bat btop ghostty kitty nushell nvim spotify-player starship.toml; do
+for name in atuin bat btop fzf ghostty kitty nushell nvim spotify-player starship.toml; do
   link "$DOTFILES/$name" "${XDG_CONFIG_HOME:-$HOME/.config}/$name"
 done
 
@@ -56,6 +56,7 @@ OC="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 for name in AGENTS.md opencode.json agents commands skills; do
   link "$DOTFILES/opencode/$name" "$OC/$name"
 done
+link "$DOTFILES/scripts/opencode/project-usage.mjs" "$HOME/.local/bin/project-usage"
 
 # zsh cache for completion dump and history
 run mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh"

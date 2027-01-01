@@ -1,0 +1,73 @@
+# Syncthing vault hosting on the Home Assistant Raspberry Pi
+
+Status: **plan only** — nothing installed or configured. All steps below require explicit operator approval.
+
+## Goal
+
+Use the Raspberry Pi running Home Assistant as an always-on Syncthing host for `Zedros-Vault`, so per-project OpenCode usage snapshots from multiple machines converge even when no laptop is online. Git remains the versioned backup; Syncthing becomes the live transport.
+
+## How the usage tool behaves in this setup
+
+The tool's cross-machine invariant is **one writer per file**:
+
+- Each machine writes only `Projects/token-usage/_machines/<machine-id>.json` (numeric aggregates, config hashes, history entries — no prompts, DB copies, or secrets).
+- `Usage Index.md`, `Global Usage.md`, `global-usage.json`, each `usage-<slug>.md`, and each repo's gitignored `.opencode-usage.md` are deterministic artifacts regenerated from the union of all machine snapshots.
+- Derived files are written only when their content changes, and `readSnapshots()` ignores `.sync-conflict-*` and `.stfolder`, so Syncthing conflict files cannot corrupt the merge.
+- Machine ID lives outside the vault at `~/.local/share/opencode-usage/machine-id` (`0600`), overridable with `PU_MACHINE_ID`.
+
+Consequence: two machines syncing at the same time cannot conflict over a snapshot. To pick up another machine's snapshot, run `pu sync` (or `project-usage sync`) on the target machine; automatic 60 s throttled sync runs only after a local `opencode` invocation.
+
+## Prerequisites to confirm
+
+1. **Home Assistant flavour:** HA OS (add-on ecosystem, restricted host filesystem) vs HA Supervised / HA Core on Raspberry Pi OS or Debian (normal `apt` services). This decides Option A or B.
+2. **Pi storage:** enough space for the vault (~1409 notes today, small) plus Syncthing's versioning database; check SD card wear if HA OS runs on SD.
+3. **Vault path on each machine:** `OBSIDIAN_VAULT_PATH` (exported via `~/.dotfiles/scripts/env/obsidian.sh`) currently points at `~/Documents/Zedros-Vault`. Syncthing must share that exact folder on each laptop and the corresponding folder on the Pi.
+4. **Network:** static Pi hostname/IP or mDNS; Syncthing relay allowed only if needed (LAN-only is preferable).
+
+## Option A — Home Assistant OS with the official Syncthing add-on
+
+- Install the Syncthing add-on from the Home Assistant add-on store (requires approval).
+- HA OS add-ons have restricted filesystem access (typically `/config`, `/share`, `/ssl`, `/local/addons`). verify which paths the add-on exposes in its current version; the practical choice is to place the synced vault under `/share/Zedros-Vault` on the Pi and share that directory, or map an approved path via the add-on configuration.
+- Expose Syncthing's device ID and add each laptop as a trusted device; accept shares from the Pi on each laptop.
+- Enable folder versioning (Simple File Versioning or TrashCan) so accidental deletions are recoverable.
+- Keep the Syncthing GUI bound to LAN / behind Home Assistant authentication; do not port-forward it.
+
+**Trade-off:** simplest operational setup on HA OS, but the vault's location on the Pi is constrained by add-on filesystem permissions and `~/Documents/Zedros-Vault` on laptops must map to `/share/Zedros-Vault` on the Pi (Syncthing folder labels may differ; that is fine).
+
+## Option B — HA Supervised/Core on Debian or Raspberry Pi OS
+
+- Install Syncthing (`apt install syncthing`, requires approval) and run it as a systemd service under a dedicated user.
+- Share the Pi's vault directory (e.g. `/home/zedro/Documents/Zedros-Vault` or `/srv/Zedros-Vault`) and pair each laptop via device ID.
+- Configure ignores: `.sync-conflict-*`, `.stfolder`, `.stversions/`, `.DS_Store`, `.obsidian/workspace.json`.
+- Enable file versioning and restrict the GUI/API to LAN (`127.0.0.1:8384` with SSH tunnel, or LAN with auth).
+
+**Trade-off:** full control over paths and service configuration; more manual maintenance than the add-on.
+
+## Vault ignore hygiene (both options)
+
+Add to `Zedros-Vault/.gitignore` when enabling Syncthing:
+
+```gitignore
+.sync-conflict-*
+.stfolder/
+.stversions/
+```
+
+`.DS_Store` and `.obsidian/` are already ignored. Note that `_machines/*.json` must **not** be ignored — it is the transport. Keep the vault's git remote (`git@github.com:PedroZappa/Zedros-Vault.git`) as backup only.
+
+## Cutover procedure
+
+1. Confirm every machine has run `project-usage sync` at least once so `_machines/<id>.json` exists and is committed via git.
+2. Stand up Syncthing on the Pi (Option A or B), pair devices, and share the vault folder with ignore patterns above.
+3. Let the initial sync complete; check `find "$OBSIDIAN_VAULT_PATH/Projects/token-usage/_machines" -name '.sync-conflict-*'` is empty.
+4. Run `project-usage sync` on each machine and verify `machines: N` in `Projects/token-usage/Global Usage.md` equals the number of active OpenCode machines.
+5. Stop running git pull/push as the live vault transport on the laptops (keep git as periodic manual backup, e.g. commit/push weekly from one machine). Avoid two competing live transports on the same folder.
+6. Verify each project's gitignored `.opencode-usage.md` shows the same merged numbers on every machine that has that repo checked out.
+
+## Optional improvement later
+
+A systemd path unit (or Syncthing's `inotify`-driven sync plus a lightweight watcher) could trigger `project-usage sync` automatically whenever `_machines/*.json` changes, removing the need to run `pu sync` manually to see another machine's update. Defer until the basic setup is stable.
+
+## Rollback
+
+Disable/remove the Syncthing folder share, resume git pull/push for the vault, and run `project-usage sync` on each machine. Machine snapshots are plain JSON in `_machines/`, so no special recovery is needed.
