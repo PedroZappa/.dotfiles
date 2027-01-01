@@ -98,7 +98,7 @@ printf 'PASS symlink invocation fails loudly on missing DB\n'
 # sync writes status files and local git excludes, with 0600 permissions.
 OUT="$(run_cli sync --db "$DB" --vault "$VAULT")"
 assert_contains <(printf '%s\n' "$OUT") "2 written, 0 unchanged, 1 skipped (3 projects); vault: 5 written, 0 unchanged" 'sync summary'
-file_mode="$(stat -f %Lp "$ALPHA/.opencode-usage.md" 2>/dev/null || stat -c '%a' "$ALPHA/.opencode-usage.md")"
+file_mode="$(node -e 'process.stdout.write((require("node:fs").statSync(process.argv[1]).mode & 0o777).toString(8))' "$ALPHA/.opencode-usage.md")"
 [[ "$file_mode" == "600" ]] || { echo 'FAIL file mode is not 0600' >&2; exit 1; }
 printf 'PASS status file mode is 0600\n'
 assert_contains "$ALPHA/.git/info/exclude" ".opencode-usage.md" 'alpha exclude updated'

@@ -7,6 +7,10 @@ set -euo pipefail
 # PTY-based attach/picker checks need a terminfo with clear support.
 export TERM=xterm-256color
 
+# util-linux script(1) needs `--` before a command; macOS script(1) rejects it.
+SCRIPT_SEP=()
+[[ $(uname -s) != Darwin ]] && SCRIPT_SEP=(--)
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INIT_SCRIPT="$SCRIPT_DIR/zmux-init.sh"
 TMUX_CONF="$HOME/.dotfiles/.tmux.conf"
@@ -264,7 +268,7 @@ chmod +x "$STUB_DIR/fzf"
 
 # macOS script(1) strips TMUX from its child environment, so re-inject it with
 # env inside the PTY to keep the picker run on its isolated server.
-SHELL=/bin/bash script -q /dev/null env "TMUX=$SOCKET_BASE/$TMUX_SERVER_PICKER,0,0" \
+SHELL=/bin/bash script -q /dev/null "${SCRIPT_SEP[@]}" env "TMUX=$SOCKET_BASE/$TMUX_SERVER_PICKER,0,0" \
     bash "$INIT_SCRIPT" -w dev,strudel,opencode -a NONEXISTENT >/dev/null 2>&1
 
 assert_picker_scope() {
@@ -322,7 +326,7 @@ fi
 
 # OPENCODE-only startup must still prompt the DEV-scope picker.
 : > "$STUB_DIR/fzf-calls.log"
-SHELL=/bin/bash script -q /dev/null env "TMUX=$SOCKET_BASE/$TMUX_SERVER_OPENCODE,0,0" \
+SHELL=/bin/bash script -q /dev/null "${SCRIPT_SEP[@]}" env "TMUX=$SOCKET_BASE/$TMUX_SERVER_OPENCODE,0,0" \
     bash "$INIT_SCRIPT" -w opencode -a NONEXISTENT >/dev/null 2>&1
 if [[ "$(grep -c '^dev$' "$STUB_DIR/fzf-calls.log" || true)" -eq 1 ]]; then
     printf 'PASS opencode-only startup prompted the picker\n'
@@ -340,7 +344,7 @@ eval "with_server \"$TMUX_SERVER_PICKER\" tmux $(grep '^bind c ' "$TMUX_CONF")"
 with_server "$TMUX_SERVER_PICKER" tmux set-environment -g PATH "$STUB_DIR:$PATH"
 : > "$STUB_DIR/fzf-calls.log"
 ( printf '\002c'; sleep 2; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
-    timeout 8 script -q /dev/null tmux attach-session -t DEV >/dev/null 2>&1 || true
+    timeout 8 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t DEV >/dev/null 2>&1 || true
 
 dev_windows="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#W')"
 if [[ $dev_windows == *009_minishell* ]]; then
@@ -362,7 +366,7 @@ assert_three_pane_layout "$TMUX_SERVER_PICKER" OPENCODE:2 "$DEV_CHOSEN"
 : > "$STUB_DIR/fzf-calls.log"
 opencode_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
 ( printf '\002c'; sleep 1; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
-    timeout 5 script -q /dev/null tmux attach-session -t STRUDEL >/dev/null 2>&1 || true
+    timeout 5 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t STRUDEL >/dev/null 2>&1 || true
 opencode_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
 if [[ $((opencode_after - opencode_before)) -eq 0 && ! -s "$STUB_DIR/fzf-calls.log" ]]; then
     printf 'PASS <prefix>c outside DEV has no picker and no mirror\n'
@@ -382,7 +386,7 @@ touch "$STUB_DIR/dismiss"
 opencode_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
 dev_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#I' | wc -l)"
 ( sleep 0.5; printf '\002c'; sleep 2; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
-    timeout 8 script -q /dev/null tmux attach-session -t "DEV:$fallback_window" >/dev/null 2>&1 || true
+    timeout 8 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t "DEV:$fallback_window" >/dev/null 2>&1 || true
 
 dev_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#I' | wc -l)"
 opencode_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
@@ -408,7 +412,7 @@ with_server "$TMUX_SERVER_PICKER" tmux new-window -t '=OPENCODE:' -c "$FALLBACK_
 opencode_fallback_win="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t '=OPENCODE:' -F '#{window_index}' | tail -n 1)"
 : > "$STUB_DIR/fzf-calls.log"
 ( sleep 0.5; printf '\002c'; sleep 2; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
-    timeout 8 script -q /dev/null tmux attach-session -t "OPENCODE:$opencode_fallback_win" >/dev/null 2>&1 || true
+    timeout 8 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t "OPENCODE:$opencode_fallback_win" >/dev/null 2>&1 || true
 assert_three_pane_layout "$TMUX_SERVER_PICKER" "OPENCODE:$((opencode_fallback_win + 1))" "$FALLBACK_CWD"
 assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$FALLBACK_CWD"
 
@@ -416,7 +420,7 @@ assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$FALLBACK_CWD"
 rm -f "$STUB_DIR/dismiss"
 : > "$STUB_DIR/fzf-calls.log"
 ( sleep 0.5; printf '\002c'; sleep 2; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
-    timeout 8 script -q /dev/null tmux attach-session -t OPENCODE >/dev/null 2>&1 || true
+    timeout 8 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t OPENCODE >/dev/null 2>&1 || true
 opencode_new="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t '=OPENCODE:' -F '#{window_index}' | tail -n 1)"
 assert_three_pane_layout "$TMUX_SERVER_PICKER" "OPENCODE:$opencode_new" "$DEV_CHOSEN"
 assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$DEV_CHOSEN"
@@ -427,7 +431,7 @@ assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$DEV_CHOSEN"
 strudel_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t STRUDEL -F '#I' | wc -l)"
 opencode_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
 ( sleep 0.5; printf '\002c'; sleep 1; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
-    timeout 8 script -q /dev/null tmux attach-session -t STRUDEL >/dev/null 2>&1 || true
+    timeout 8 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t STRUDEL >/dev/null 2>&1 || true
 
 strudel_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t STRUDEL -F '#I' | wc -l)"
 opencode_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
