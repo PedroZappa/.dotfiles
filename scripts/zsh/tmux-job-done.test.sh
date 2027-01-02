@@ -31,6 +31,15 @@ from pathlib import Path
 
 sock, root = sys.argv[1], Path(sys.argv[2]).resolve()
 palette = tomllib.loads((root / 'colors/zedro-dracula.toml').read_text())
+# Alert glyphs are user-customizable via zd-ui.
+sys.path.insert(0, str(root / 'scripts/zd-ui'))
+import importlib.util
+spec = importlib.util.spec_from_file_location('zdui', root / 'scripts/zd-ui/zd-ui.py')
+zdui = importlib.util.module_from_spec(spec)
+sys.modules['zdui'] = zdui
+spec.loader.exec_module(zdui)
+alerts = zdui.detect_option(zdui.OPTION_BY_NAME['tmux-alerts'], zdui.load_catalogs())[0]
+OK_GLYPH, FAIL_GLYPH = alerts['ok'].encode(), alerts['fail'].encode()
 GREEN = palette['base']['green']
 RED = palette['base']['red']
 def bg_sgr(color):
@@ -101,7 +110,7 @@ try:
     before = drain()
     check('success marks @job_done=green', job_done(2) == GREEN, f'@job_done={job_done(2)}')
     check('success tab renders green', GREEN_BG in before, 'no green bg in status line')
-    check('success tab shows ✓', '✓'.encode() in before, 'no ✓ in status line')
+    check('success tab shows success glyph', OK_GLYPH in before, 'no success glyph in status line')
 
     # Selecting the window clears the marker and restores normal color.
     sh('select-window', '-t', 'test:2')
@@ -110,7 +119,7 @@ try:
     after = drain()
     check('selecting window clears @job_done', job_done(2) == '', f'@job_done={job_done(2)}')
     check('selected tab restores normal color',
-          '✓'.encode() not in after and '✗'.encode() not in after and RED_BG not in after,
+          OK_GLYPH not in after and FAIL_GLYPH not in after and RED_BG not in after,
           'alert marker or red bg still in status line')
 
     # Failed long command in an inactive window marks it red with ✗.
@@ -122,7 +131,7 @@ try:
     failed = drain()
     check('failure marks @job_done=red', job_done(2) == RED, f'@job_done={job_done(2)}')
     check('failure tab renders red', RED_BG in failed, 'no red bg in status line')
-    check('failure tab shows ✗', '✗'.encode() in failed, 'no ✗ in status line')
+    check('failure tab shows failure glyph', FAIL_GLYPH in failed, 'no failure glyph in status line')
 
     sh('select-window', '-t', 'test:2')
     wait_for(lambda: job_done(2) == '', timeout=1.0)

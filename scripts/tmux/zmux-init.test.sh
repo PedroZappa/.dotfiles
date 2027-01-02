@@ -83,6 +83,14 @@ tmux new-session -d -s _ZMUX_TEST_BOOT
 tmux set-environment -g PATH "$STUB_DIR:$PATH"
 tmux set-environment -g ZDOTDIR "$ZDOTDIR_TEST"
 
+# Follow the active tmux prefix (C-Space by default; C-b when prefix2 is enabled).
+PREFIX_KEY="$(tmux show-options -gv prefix 2>/dev/null || printf 'C-Space')"
+case "$PREFIX_KEY" in
+    C-Space|C-@) PREFIX_BYTE='\000' ;;
+    C-b) PREFIX_BYTE='\002' ;;
+    *) printf 'unsupported tmux prefix: %s\n' "$PREFIX_KEY" >&2; exit 1 ;;
+esac
+
 failures=0
 
 assert_three_pane_layout() {
@@ -343,7 +351,7 @@ assert_three_pane_layout "$TMUX_SERVER_OPENCODE" OPENCODE:1 "$DEV_CHOSEN"
 eval "with_server \"$TMUX_SERVER_PICKER\" tmux $(grep '^bind c ' "$TMUX_CONF")"
 with_server "$TMUX_SERVER_PICKER" tmux set-environment -g PATH "$STUB_DIR:$PATH"
 : > "$STUB_DIR/fzf-calls.log"
-( printf '\002c'; sleep 4; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+( printf "${PREFIX_BYTE}c"; sleep 4; printf "${PREFIX_BYTE}d"; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
     timeout 12 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t DEV >/dev/null 2>&1 || true
 
 dev_windows="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#W')"
@@ -372,7 +380,7 @@ touch "$STUB_DIR/dismiss"
 : > "$STUB_DIR/fzf-calls.log"
 opencode_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
 dev_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#I' | wc -l)"
-( sleep 0.5; printf '\002c'; sleep 4; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+( sleep 0.5; printf "${PREFIX_BYTE}c"; sleep 4; printf "${PREFIX_BYTE}d"; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
     timeout 12 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t "DEV:$fallback_window" >/dev/null 2>&1 || true
 
 dev_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t DEV -F '#I' | wc -l)"
@@ -398,7 +406,7 @@ fi
 with_server "$TMUX_SERVER_PICKER" tmux new-window -t '=OPENCODE:' -c "$FALLBACK_CWD"
 opencode_fallback_win="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t '=OPENCODE:' -F '#{window_index}' | tail -n 1)"
 : > "$STUB_DIR/fzf-calls.log"
-( sleep 0.5; printf '\002c'; sleep 4; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+( sleep 0.5; printf "${PREFIX_BYTE}c"; sleep 4; printf "${PREFIX_BYTE}d"; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
     timeout 12 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t "OPENCODE:$opencode_fallback_win" >/dev/null 2>&1 || true
 assert_three_pane_layout "$TMUX_SERVER_PICKER" "OPENCODE:$((opencode_fallback_win + 1))" "$FALLBACK_CWD"
 assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$FALLBACK_CWD"
@@ -406,7 +414,7 @@ assert_session_project "$TMUX_SERVER_PICKER" OPENCODE "$FALLBACK_CWD"
 # Choosing a project in OPENCODE updates its @project so hook splits follow it.
 rm -f "$STUB_DIR/dismiss"
 : > "$STUB_DIR/fzf-calls.log"
-( sleep 0.5; printf '\002c'; sleep 4; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+( sleep 0.5; printf "${PREFIX_BYTE}c"; sleep 4; printf "${PREFIX_BYTE}d"; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
     timeout 12 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t OPENCODE >/dev/null 2>&1 || true
 opencode_new="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t '=OPENCODE:' -F '#{window_index}' | tail -n 1)"
 assert_three_pane_layout "$TMUX_SERVER_PICKER" "OPENCODE:$opencode_new" "$DEV_CHOSEN"
@@ -418,7 +426,7 @@ touch "$STUB_DIR/dismiss"
 : > "$STUB_DIR/fzf-calls.log"
 strudel_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t STRUDEL -F '#I' | wc -l)"
 opencode_before="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t OPENCODE -F '#I' | wc -l)"
-( sleep 0.5; printf '\002c'; sleep 4; printf '\002d'; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
+( sleep 0.5; printf "${PREFIX_BYTE}c"; sleep 4; printf "${PREFIX_BYTE}d"; sleep 0.5 ) | with_server "$TMUX_SERVER_PICKER" \
     timeout 12 script -q /dev/null "${SCRIPT_SEP[@]}" tmux attach-session -t STRUDEL >/dev/null 2>&1 || true
 
 strudel_after="$(with_server "$TMUX_SERVER_PICKER" tmux list-windows -t STRUDEL -F '#I' | wc -l)"

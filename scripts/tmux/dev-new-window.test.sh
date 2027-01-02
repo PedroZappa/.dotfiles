@@ -121,10 +121,19 @@ set_choice() {
     : > "$STUB_DIR/fzf-calls.log"
 }
 
+# Resolve the active prefix key so the test follows ~/.config/tmux/omarchy.conf
+# (C-Space by default; C-b when prefix2 is enabled).
+PREFIX_KEY="$(tmux show-options -gv prefix 2>/dev/null || printf 'C-Space')"
+case "$PREFIX_KEY" in
+    C-Space|C-@) PREFIX_BYTE='\000' ;;
+    C-b) PREFIX_BYTE='\002' ;;
+    *) printf 'unsupported tmux prefix: %s\n' "$PREFIX_KEY" >&2; exit 1 ;;
+esac
+
 # Trigger <prefix>c on an attached client so display-popup has a client target.
 prefix_c() {
     local target=$1
-    ( sleep 0.4; printf '\002c'; sleep 4; printf '\002d'; sleep 0.3 ) | \
+    ( sleep 0.4; printf "${PREFIX_BYTE}c"; sleep 4; printf "${PREFIX_BYTE}d"; sleep 0.3 ) | \
         timeout 12 script -q /dev/null "${SCRIPT_SEP[@]}" \
         tmux attach-session -t "$target" >/dev/null 2>&1 || true
 }

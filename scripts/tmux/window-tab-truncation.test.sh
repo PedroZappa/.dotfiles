@@ -26,6 +26,16 @@ from pathlib import Path
 
 sock, root = sys.argv[1], Path(sys.argv[2]).resolve()
 palette = tomllib.loads((root / 'colors/zedro-dracula.toml').read_text())
+# Ellipsis and alert glyphs are user-customizable via zd-ui.
+sys.path.insert(0, str(root / 'scripts/zd-ui'))
+import importlib.util
+spec = importlib.util.spec_from_file_location('zdui', root / 'scripts/zd-ui/zd-ui.py')
+zdui = importlib.util.module_from_spec(spec)
+sys.modules['zdui'] = zdui
+spec.loader.exec_module(zdui)
+cat = zdui.load_catalogs()
+ELLIPSIS = zdui.detect_option(zdui.OPTION_BY_NAME['tmux-tab-ellipsis'], cat)[0]['value']
+BANG_GLYPH = zdui.detect_option(zdui.OPTION_BY_NAME['tmux-alerts'], cat)[0]['bang']
 GREEN = palette['base']['green']
 CYAN = palette['base']['cyan']
 YELLOW = palette['base']['yellow']
@@ -63,7 +73,7 @@ try:
     sh('select-window', '-t', 'test:5')  # long active name
     time.sleep(0.3)
     long_active = label(2)
-    check('inactive name truncated with ellipsis', '…' in long_active, long_active)
+    check('inactive name truncated with ellipsis', ELLIPSIS in long_active, long_active)
     check('active tab keeps full name',
           'tree-sitter-strdl' in current(5), current(5))
 
@@ -76,7 +86,7 @@ try:
           len(short_active) > len(long_active),
           f'long={long_active} short={short_active}')
 
-    # Alert markers (✓/✗/!) add 2 columns each; the budget must shrink
+    # Alert markers (current zd-ui glyphs) add columns; the budget must shrink
     # inactive names so the right status section still fits.
     no_alerts = label(2)
     for w in (2, 3, 4, 6):
@@ -86,7 +96,7 @@ try:
     import re
     plain = lambda s: re.sub(r'#\[[^\]]*\]', '', s)
     check('alert markers shrink inactive names',
-          '! ' in with_alerts and len(plain(with_alerts)) <= len(plain(no_alerts)),
+          f'{BANG_GLYPH} ' in with_alerts and len(plain(with_alerts)) <= len(plain(no_alerts)),
           f'no_alerts={plain(no_alerts)} with_alerts={plain(with_alerts)}')
 
     # Select the longest-named tab while all tabs carry alert markers: expanding

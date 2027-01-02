@@ -54,6 +54,16 @@ CYAN = palette['base']['cyan']
 YELLOW = palette['base']['yellow']
 PURPLE = palette['accent']['purple']
 SURFACE = palette['accent']['surface']
+# Alert glyphs are user-customizable via zd-ui; read the active ones from
+# .tmux.conf through zd-ui's own detector instead of assuming !, ✓, ✗.
+sys.path.insert(0, str(root / 'scripts/zd-ui'))
+import importlib.util
+spec = importlib.util.spec_from_file_location('zdui', root / 'scripts/zd-ui/zd-ui.py')
+zdui = importlib.util.module_from_spec(spec)
+sys.modules['zdui'] = zdui
+spec.loader.exec_module(zdui)
+alerts = zdui.detect_option(zdui.OPTION_BY_NAME['tmux-alerts'], zdui.load_catalogs())[0]
+OK_GLYPH, FAIL_GLYPH, BANG_GLYPH = alerts['ok'], alerts['fail'], alerts['bang']
 env = dict(os.environ, TMUX_TMPDIR=sock, TMPDIR=os.environ['TMPDIR'], TERM='xterm-256color')
 attach_env = dict(env)
 attach_env.pop('TMUX', None)  # avoid tmux's nested-session guard
@@ -106,10 +116,10 @@ try:
           sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == CYAN)
     check('question sets @pane_alert',
           sh('display-message', '-p', '-t', 'test:1', '#{@pane_alert}') == 'yes')
-    check('question renders cyan tab with !',
-          f'bg={CYAN}, fg={SURFACE}' in tab() and '! 1: one' in tab(), tab())
-    check('question renders cyan pane border with !',
-          f'fg={CYAN}' in border() and '! sleep' in border(), border())
+    check('question renders cyan tab with alert glyph',
+          f'bg={CYAN}, fg={SURFACE}' in tab() and f'{BANG_GLYPH} 1: one' in tab(), tab())
+    check('question renders cyan pane border with alert glyph',
+          f'fg={CYAN}' in border() and f'{BANG_GLYPH} sleep' in border(), border())
     check('status bar stays one row high',
           sh('show-options', '-gv', 'status') == 'on',
           f'status={sh("show-options", "-gv", "status")}')
@@ -123,9 +133,9 @@ try:
     check('selecting window clears @pane_alert',
           sh('display-message', '-p', '-t', 'test:1', '#{@pane_alert}') == '')
     check('selecting window restores purple tab',
-          f'bg={PURPLE}, fg={YELLOW}' in tab() and '1: one' in tab() and '!' not in tab(), tab())
+          f'bg={PURPLE}, fg={YELLOW}' in tab() and '1: one' in tab() and BANG_GLYPH not in tab(), tab())
     check('selecting window restores normal pane border',
-          '! sleep' not in border(), border())
+          f'{BANG_GLYPH} sleep' not in border(), border())
 
     # Completion and error use the existing green/✓ and red/✗ states.
     sh('select-window', '-t', 'test:2')
@@ -134,9 +144,9 @@ try:
     alert('complete')
     time.sleep(0.2)
     drain()
-    check('complete sets green with ✓',
+    check('complete sets green with success glyph',
           sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == GREEN
-          and f'bg={GREEN}, fg={SURFACE}' in tab() and '✓ 1: one' in tab(), tab())
+          and f'bg={GREEN}, fg={SURFACE}' in tab() and f'{OK_GLYPH} 1: one' in tab(), tab())
     sh('select-window', '-t', 'test:1')
     time.sleep(0.4)
     drain()
@@ -150,9 +160,9 @@ try:
     alert('error')
     time.sleep(0.2)
     drain()
-    check('error sets red with ✗',
+    check('error sets red with failure glyph',
           sh('display-message', '-p', '-t', 'test:1', '#{@job_done}') == RED
-          and f'bg={RED}, fg={SURFACE}' in tab() and '✗ 1: one' in tab(), tab())
+          and f'bg={RED}, fg={SURFACE}' in tab() and f'{FAIL_GLYPH} 1: one' in tab(), tab())
     sh('select-window', '-t', 'test:1')
     time.sleep(0.4)
     drain()
