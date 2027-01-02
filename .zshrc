@@ -263,7 +263,10 @@ alias rstream="~/.dotfiles/scripts/audio/read-stream.sh"
 
 # Art beybee Art
 alias toolsman="~/.dotfiles/scripts/zsh/toolsman.sh"
- 
+
+# Status-bar icons, separators, and tmux presentation picker (preview before applying)
+alias zd-ui="$DOTFILES/scripts/zd-ui/zd-ui.py"
+
 #################
 ### Greetings ###
 #################

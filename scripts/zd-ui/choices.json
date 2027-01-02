@@ -1,0 +1,47 @@
+{
+  "colors": [
+    {"id": "zd_green", "title": "Dracula green (current)", "value": "${zd_green}", "color": "#50FA7B"},
+    {"id": "zd_yellow", "title": "Dracula yellow", "value": "${zd_yellow}", "color": "#F1FA8C"},
+    {"id": "zd_purple", "title": "Dracula purple", "value": "${zd_purple}", "color": "#8426FF"},
+    {"id": "zd_cyan", "title": "Dracula cyan", "value": "${zd_cyan}", "color": "#8BE9FD"},
+    {"id": "zd_comment", "title": "Dracula comment", "value": "${zd_comment}", "color": "#6272A4"},
+    {"id": "zd_fg", "title": "Dracula foreground", "value": "${zd_fg}", "color": "#F8F8F2"},
+    {"id": "zd_red", "title": "Dracula red", "value": "${zd_red}", "color": "#FF5555"},
+    {"id": "default", "title": "Default terminal color", "value": "default", "color": "#6272A4"}
+  ],
+  "positions": [
+    {"id": "top", "title": "Top (current)", "value": "top"},
+    {"id": "bottom", "title": "Bottom", "value": "bottom"}
+  ],
+  "justifies": [
+    {"id": "centre", "title": "Centre (current)", "value": "centre"},
+    {"id": "left", "title": "Left", "value": "left"},
+    {"id": "right", "title": "Right", "value": "right"}
+  ],
+  "pane_border_status": [
+    {"id": "top", "title": "Top (current)", "value": "top"},
+    {"id": "bottom", "title": "Bottom", "value": "bottom"},
+    {"id": "off", "title": "Off (hide pane titles)", "value": "off"}
+  ],
+  "pane_border_lines": [
+    {"id": "double", "title": "Double (current)", "value": "double"},
+    {"id": "single", "title": "Single", "value": "single"},
+    {"id": "rounded", "title": "Rounded", "value": "rounded"},
+    {"id": "heavy", "title": "Heavy", "value": "heavy"},
+    {"id": "plain", "title": "Plain", "value": "plain"}
+  ],
+  "lengths": [
+    {"id": "30-65", "title": "30 / 65 (current)", "left": "30", "right": "65"},
+    {"id": "20-50", "title": "20 / 50 — compact", "left": "20", "right": "50"},
+    {"id": "40-80", "title": "40 / 80 — roomy", "left": "40", "right": "80"},
+    {"id": "50-100", "title": "50 / 100 — wide", "left": "50", "right": "100"}
+  ],
+  "alerts": [
+    {"id": "unicode", "title": "✓ / ✗ / ! (current)", "ok": "✓", "fail": "✗", "bang": "!"},
+    {"id": "heavy", "title": "✔ / ✘ / !", "ok": "✔", "fail": "✘", "bang": "!"},
+    {"id": "cod", "title": " /  /  (Codicons)", "ok": "", "fail": "", "bang": ""},
+    {"id": "fa", "title": " /  /  (Font Awesome)", "ok": "", "fail": "", "bang": ""},
+    {"id": "dots", "title": "● / ● / !", "ok": "●", "fail": "●", "bang": "!"},
+    {"id": "math", "title": "+ / − / !", "ok": "+", "fail": "−", "bang": "!"}
+  ]
+}

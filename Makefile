@@ -6,7 +6,7 @@ NVIM ?= nvim
 BENCH_FILE ?= $(HOME)/.cache/nvim-bench.log
 COLORS_GEN := scripts/colors/generate.py
 
-.PHONY: help test check check-colors check-secrets check-memory check-memory-layout memory-sync nvim-bench install wizard colors
+.PHONY: help test check check-colors check-secrets check-memory check-memory-layout memory-sync nvim-bench install wizard zd-ui colors
 
 ##@ Help
 help: ## Show available targets
@@ -45,6 +45,9 @@ nvim-bench: ## Profile Neovim startup on a real Lua buffer
 ##@ Interactive menus
 wizard: ## Run the opt-in Zedros-Vault workflow wizard (ARGS='--list' etc.)
 	@node scripts/opencode/vault-wizard.mjs $(ARGS)
+
+zd-ui: ## Preview and switch status-bar icons, separators, and tmux presentation (ARGS='--list', etc.)
+	@python3 scripts/zd-ui/zd-ui.py $(ARGS)
 
 ##@ Runtime & tooling
 colors: ## Render generated color configs from colors/zedro-dracula.toml

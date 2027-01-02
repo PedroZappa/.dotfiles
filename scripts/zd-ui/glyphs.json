@@ -1,0 +1,425 @@
+{
+  "nerd_fonts_version": "3.5.1",
+  "glyphs": [
+    {
+      "id": "separator-2502",
+      "group": "separator",
+      "code": "2502",
+      "char": "│",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-2503",
+      "group": "separator",
+      "code": "2503",
+      "char": "┃",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-2551",
+      "group": "separator",
+      "code": "2551",
+      "char": "║",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-2506",
+      "group": "separator",
+      "code": "2506",
+      "char": "┆",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-250a",
+      "group": "separator",
+      "code": "250a",
+      "char": "┊",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-007c",
+      "group": "separator",
+      "code": "007c",
+      "char": "|",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-00b7",
+      "group": "separator",
+      "code": "00b7",
+      "char": "·",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-2022",
+      "group": "separator",
+      "code": "2022",
+      "char": "•",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-25aa",
+      "group": "separator",
+      "code": "25aa",
+      "char": "▪",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-276f",
+      "group": "separator",
+      "code": "276f",
+      "char": "❯",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-203a",
+      "group": "separator",
+      "code": "203a",
+      "char": "›",
+      "name": "unicode"
+    },
+    {
+      "id": "separator-e0b1",
+      "group": "separator",
+      "code": "e0b1",
+      "char": "",
+      "name": "pl-left_soft_divider"
+    },
+    {
+      "id": "separator-e0b3",
+      "group": "separator",
+      "code": "e0b3",
+      "char": "",
+      "name": "pl-right_soft_divider"
+    },
+    {
+      "id": "separator-f0142",
+      "group": "separator",
+      "code": "f0142",
+      "char": "󰅂",
+      "name": "md-chevron_right"
+    },
+    {
+      "id": "separator-f0141",
+      "group": "separator",
+      "code": "f0141",
+      "char": "󰅁",
+      "name": "md-chevron_left"
+    },
+    {
+      "id": "separator-eab6",
+      "group": "separator",
+      "code": "eab6",
+      "char": "",
+      "name": "cod-chevron_right"
+    },
+    {
+      "id": "session-ebc8",
+      "group": "session",
+      "code": "ebc8",
+      "char": "",
+      "name": "cod-terminal_tmux"
+    },
+    {
+      "id": "session-ea85",
+      "group": "session",
+      "code": "ea85",
+      "char": "",
+      "name": "cod-terminal"
+    },
+    {
+      "id": "session-f120",
+      "group": "session",
+      "code": "f120",
+      "char": "",
+      "name": "fa-terminal"
+    },
+    {
+      "id": "session-f018d",
+      "group": "session",
+      "code": "f018d",
+      "char": "󰆍",
+      "name": "md-console"
+    },
+    {
+      "id": "session-f108",
+      "group": "session",
+      "code": "f108",
+      "char": "",
+      "name": "fa-desktop"
+    },
+    {
+      "id": "session-f0633",
+      "group": "session",
+      "code": "f0633",
+      "char": "󰘳",
+      "name": "md-apple_keyboard_command"
+    },
+    {
+      "id": "session-f030c",
+      "group": "session",
+      "code": "f030c",
+      "char": "󰌌",
+      "name": "md-keyboard"
+    },
+    {
+      "id": "session-f0c60",
+      "group": "session",
+      "code": "f0c60",
+      "char": "󰱠",
+      "name": "md-console_network_outline"
+    },
+    {
+      "id": "active-window-f0633",
+      "group": "active-window",
+      "code": "f0633",
+      "char": "󰘳",
+      "name": "md-apple_keyboard_command"
+    },
+    {
+      "id": "active-window-ebc8",
+      "group": "active-window",
+      "code": "ebc8",
+      "char": "",
+      "name": "cod-terminal_tmux"
+    },
+    {
+      "id": "active-window-f030c",
+      "group": "active-window",
+      "code": "f030c",
+      "char": "󰌌",
+      "name": "md-keyboard"
+    },
+    {
+      "id": "active-window-f0632",
+      "group": "active-window",
+      "code": "f0632",
+      "char": "󰘲",
+      "name": "md-apple_keyboard_caps"
+    },
+    {
+      "id": "active-window-f0634",
+      "group": "active-window",
+      "code": "f0634",
+      "char": "󰘴",
+      "name": "md-apple_keyboard_control"
+    },
+    {
+      "id": "active-window-f0635",
+      "group": "active-window",
+      "code": "f0635",
+      "char": "󰘵",
+      "name": "md-apple_keyboard_option"
+    },
+    {
+      "id": "active-window-f0636",
+      "group": "active-window",
+      "code": "f0636",
+      "char": "󰘶",
+      "name": "md-apple_keyboard_shift"
+    },
+    {
+      "id": "active-window-25c6",
+      "group": "active-window",
+      "code": "25c6",
+      "char": "◆",
+      "name": "unicode"
+    },
+    {
+      "id": "active-window-25cf",
+      "group": "active-window",
+      "code": "25cf",
+      "char": "●",
+      "name": "unicode"
+    },
+    {
+      "id": "date-f0b66",
+      "group": "date",
+      "code": "f0b66",
+      "char": "󰭦",
+      "name": "md-calendar_blank_outline"
+    },
+    {
+      "id": "date-f073",
+      "group": "date",
+      "code": "f073",
+      "char": "",
+      "name": "fa-calendar_days"
+    },
+    {
+      "id": "date-eab0",
+      "group": "date",
+      "code": "eab0",
+      "char": "",
+      "name": "cod-calendar"
+    },
+    {
+      "id": "date-f133",
+      "group": "date",
+      "code": "f133",
+      "char": "",
+      "name": "fa-calendar_o"
+    },
+    {
+      "id": "date-f274",
+      "group": "date",
+      "code": "f274",
+      "char": "",
+      "name": "fa-calendar_check_o"
+    },
+    {
+      "id": "date-f272",
+      "group": "date",
+      "code": "f272",
+      "char": "",
+      "name": "fa-calendar_minus_o"
+    },
+    {
+      "id": "clock-f0150",
+      "group": "clock",
+      "code": "f0150",
+      "char": "󰅐",
+      "name": "md-clock_outline"
+    },
+    {
+      "id": "clock-ec75",
+      "group": "clock",
+      "code": "ec75",
+      "char": "",
+      "name": "cod-clockface"
+    },
+    {
+      "id": "clock-f017",
+      "group": "clock",
+      "code": "f017",
+      "char": "",
+      "name": "fa-clock_o"
+    },
+    {
+      "id": "clock-f1da",
+      "group": "clock",
+      "code": "f1da",
+      "char": "",
+      "name": "fa-history"
+    },
+    {
+      "id": "clock-f0b56",
+      "group": "clock",
+      "code": "f0b56",
+      "char": "󰭖",
+      "name": "md-account_clock"
+    },
+    {
+      "id": "divider-2502",
+      "group": "divider",
+      "code": "2502",
+      "char": "│",
+      "name": "unicode"
+    },
+    {
+      "id": "divider-2503",
+      "group": "divider",
+      "code": "2503",
+      "char": "┃",
+      "name": "unicode"
+    },
+    {
+      "id": "divider-2551",
+      "group": "divider",
+      "code": "2551",
+      "char": "║",
+      "name": "unicode"
+    },
+    {
+      "id": "divider-2506",
+      "group": "divider",
+      "code": "2506",
+      "char": "┆",
+      "name": "unicode"
+    },
+    {
+      "id": "divider-250a",
+      "group": "divider",
+      "code": "250a",
+      "char": "┊",
+      "name": "unicode"
+    },
+    {
+      "id": "divider-007c",
+      "group": "divider",
+      "code": "007c",
+      "char": "|",
+      "name": "unicode"
+    },
+    {
+      "id": "divider-00b7",
+      "group": "divider",
+      "code": "00b7",
+      "char": "·",
+      "name": "unicode"
+    },
+    {
+      "id": "divider-e0b1",
+      "group": "divider",
+      "code": "e0b1",
+      "char": "",
+      "name": "pl-left_soft_divider"
+    },
+    {
+      "id": "ellipsis-2026",
+      "group": "ellipsis",
+      "code": "2026",
+      "char": "…",
+      "name": "unicode"
+    },
+    {
+      "id": "ellipsis-22ef",
+      "group": "ellipsis",
+      "code": "22ef",
+      "char": "⋯",
+      "name": "unicode"
+    },
+    {
+      "id": "ellipsis-ea7c",
+      "group": "ellipsis",
+      "code": "ea7c",
+      "char": "",
+      "name": "cod-ellipsis"
+    },
+    {
+      "id": "ellipsis-f141",
+      "group": "ellipsis",
+      "code": "f141",
+      "char": "",
+      "name": "fa-ellipsis_h"
+    },
+    {
+      "id": "ellipsis-007e",
+      "group": "ellipsis",
+      "code": "007e",
+      "char": "~",
+      "name": "unicode"
+    },
+    {
+      "id": "ellipsis-203a",
+      "group": "ellipsis",
+      "code": "203a",
+      "char": "›",
+      "name": "unicode"
+    },
+    {
+      "id": "ellipsis-2025",
+      "group": "ellipsis",
+      "code": "2025",
+      "char": "‥",
+      "name": "unicode"
+    },
+    {
+      "id": "active-window-eddc",
+      "group": "active-window",
+      "code": "eddc",
+      "char": "",
+      "name": "fa-sith"
+    }
+  ]
+}
