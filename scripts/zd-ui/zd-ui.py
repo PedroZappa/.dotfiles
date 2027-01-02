@@ -77,11 +77,12 @@ OPTIONS: tuple[Target, ...] = (
             (r'(?m)^(setw -ga pane-border-format "#\[bg=\$\{zd_surface\},fg=#\{[^\n]*?\},bold\])( *)(#P:")$', "pad"),
         ),
     ),
-    # tmux: divider between window tabs (glyph + color)
+    # tmux: divider between window tabs (glyph + color); glyph slots allow ""
+    # so the "none" choice can clear an icon without removing its spacing
     Target(
         "tmux-window-sep-glyph", "tmux", "tmux window separator glyph",
         ".tmux.conf", "glyph", "glyphs:separator",
-        ((r'(?m)^(set -g window-status-separator "#\[fg=\$\{zd_\w+\},bold\] )(.)( ".*)$', "value"),),
+        ((r'(?m)^(set -g window-status-separator "#\[fg=\$\{zd_\w+\},bold\] )(.*?)( ".*)$', "value"),),
     ),
     Target(
         "tmux-window-sep-color", "tmux", "tmux window separator color",
@@ -92,27 +93,28 @@ OPTIONS: tuple[Target, ...] = (
     Target(
         "tmux-icon-session", "tmux", "tmux session icon",
         ".tmux.conf", "glyph", "glyphs:session",
-        ((r'(?m)^(set -ga status-left "#\[bg=\$\{zd_surface\},fg=\$\{zd_green\},bold\] )(.)( #S ")$', "value"),),
+        ((r'(?m)^(set -ga status-left "#\[bg=\$\{zd_surface\},fg=\$\{zd_green\},bold\] )(.*?)( #S ")$', "value"),),
     ),
     Target(
         "tmux-icon-active-window", "tmux", "tmux active-window icon",
         ".tmux.conf", "glyph", "glyphs:active-window",
-        ((r'(?m)^(set -ga window-status-current-format "#\[range=window\|#\{window_index\},bg=\$\{zd_yellow\},fg=\$\{zd_surface\},bold\])(.)( #I:")$', "value"),),
+        ((r'(?m)^(set -ga window-status-current-format "#\[range=window\|#\{window_index\},bg=\$\{zd_yellow\},fg=\$\{zd_surface\},bold\])(.*?)( #I:")$', "value"),),
     ),
     Target(
         "tmux-icon-date", "tmux", "tmux date icon",
         ".tmux.conf", "glyph", "glyphs:date",
-        ((r'(?m)^(set -ga status-right "#\[bg=\$\{zd_surface\},fg=\$\{zd_yellow\},bold\] )(.)( ")$', "value"),),
+        ((r'(?m)^(set -ga status-right "#\[bg=\$\{zd_surface\},fg=\$\{zd_yellow\},bold\] )(.*?)( ")$', "value"),),
     ),
     Target(
         "tmux-icon-clock", "tmux", "tmux clock icon",
         ".tmux.conf", "glyph", "glyphs:clock",
-        ((r'(?m)^(set -ga status-right "#\[bg=\$\{zd_surface\},fg=\$\{zd_yellow\},bold\])(.)( ")$', "value"),),
+        # Date line has a leading space after bold]; clock line does not
+        ((r'(?m)^(set -ga status-right "#\[bg=\$\{zd_surface\},fg=\$\{zd_yellow\},bold\])((?:\S[^"]*)?)( ")$', "value"),),
     ),
     Target(
         "tmux-icon-divider", "tmux", "tmux status-right divider",
         ".tmux.conf", "glyph", "glyphs:divider",
-        ((r'(?m)^(set -ga status-right "#\[bg=\$\{zd_surface\},fg=\$\{zd_green\}, bold\])(.)(")$', "value"),),
+        ((r'(?m)^(set -ga status-right "#\[bg=\$\{zd_surface\},fg=\$\{zd_green\}, bold\])(.*?)(")$', "value"),),
     ),
     # tmux: alert markers, tab truncation ellipsis
     Target(
@@ -128,7 +130,7 @@ OPTIONS: tuple[Target, ...] = (
     Target(
         "tmux-tab-ellipsis", "tmux", "tmux truncated-tab ellipsis",
         ".tmux.conf", "glyph", "glyphs:ellipsis",
-        ((r'(?m)^(set -ga window-status-format ".*?/)([^/:"]+)(:window_name\} ")$', "value"),),
+        ((r'(?m)^(set -ga window-status-format ".*?/)([^/:"]*)(:window_name\} ")$', "value"),),
     ),
     # tmux: presentation values
     Target(
@@ -399,7 +401,7 @@ def render_option_preview(option: Target, choice: dict, colors: dict[str, str], 
                      + ansi(fg=purple, bg=surface, bold=True) + " hostname " + reset)
     elif option.name == "tmux-icon-active-window":
         lines.append("  " + tab(*win, purple, " 1:zsh ", yellow)
-                     + tab(*win, yellow, f" {choice['char']} 2:nvim ", black) + reset)
+                     + tab(*win, yellow, (f" {choice['char']}" if choice["char"] else "") + " 2:nvim ", black) + reset)
     elif option.name in ("tmux-icon-date", "tmux-icon-clock", "tmux-icon-divider"):
         d = choice["char"] if option.name == "tmux-icon-date" else current_pair("tmux-icon-date", catalogs)["char"]
         k = choice["char"] if option.name == "tmux-icon-clock" else current_pair("tmux-icon-clock", catalogs)["char"]
@@ -407,7 +409,7 @@ def render_option_preview(option: Target, choice: dict, colors: dict[str, str], 
         lines.append("  " + ansi(fg=yellow, bg=surface, bold=True) + f" {d} " + ansi(fg=green, bg=surface, bold=True)
                      + " 2027-01-02 " + ansi(fg=yellow, bg=surface, bold=True) + f"{k} "
                      + ansi(fg=green, bg=surface, bold=True) + "11:30"
-                     + ansi(fg=green, bg=surface, bold=True) + f"{s} "
+                     + ansi(fg=green, bg=surface, bold=True) + (f"{s} " if s else "")
                      + ansi(fg=fg, bg=surface, bold=True) + " zedro " + reset)
     elif option.name == "tmux-alerts":
         lines.append("  " + tab(*win, purple, f" {choice['ok']} 1:zsh ", yellow)
@@ -537,7 +539,7 @@ def choice_label(choice: dict, option: Target) -> str:
     if option.kind == "pair":
         return as_glyph(choice["open"]) + as_glyph(choice["close"])
     if option.kind == "glyph":
-        return choice["char"]
+        return choice["char"] or "(none)"
     if option.kind == "alerts":
         return f"{choice['ok']}/{choice['fail']}/{choice['bang']}"
     if option.kind == "lengths":
@@ -771,7 +773,7 @@ def main() -> int:
                     for group in dict.fromkeys(g["group"] for g in catalogs["glyphs"]["glyphs"]):
                         opt = next((o for o in OPTIONS if o.catalog == f"glyphs:{group}"), None)
                         if opt:
-                            print(f"    glyphs:{group}: {', '.join(c['code'] for c in catalog_choices(opt, catalogs))}")
+                            print(f"    glyphs:{group}: {', '.join(c.get('code') or 'none' for c in catalog_choices(opt, catalogs))}")
                 print()
             return 0
         if args.current:

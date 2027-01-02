@@ -2,6 +2,14 @@
   "nerd_fonts_version": "3.5.1",
   "glyphs": [
     {
+      "id": "separator-none",
+      "group": "separator",
+      "code": "",
+      "char": "",
+      "name": "none",
+      "title": "None (no glyph)"
+    },
+    {
       "id": "separator-2502",
       "group": "separator",
       "code": "2502",
@@ -114,6 +122,14 @@
       "name": "cod-chevron_right"
     },
     {
+      "id": "session-none",
+      "group": "session",
+      "code": "",
+      "char": "",
+      "name": "none",
+      "title": "None (no glyph)"
+    },
+    {
       "id": "session-ebc8",
       "group": "session",
       "code": "ebc8",
@@ -168,6 +184,14 @@
       "code": "f0c60",
       "char": "󰱠",
       "name": "md-console_network_outline"
+    },
+    {
+      "id": "active-window-none",
+      "group": "active-window",
+      "code": "",
+      "char": "",
+      "name": "none",
+      "title": "None (no glyph)"
     },
     {
       "id": "active-window-f0633",
@@ -233,6 +257,14 @@
       "name": "unicode"
     },
     {
+      "id": "date-none",
+      "group": "date",
+      "code": "",
+      "char": "",
+      "name": "none",
+      "title": "None (no glyph)"
+    },
+    {
       "id": "date-f0b66",
       "group": "date",
       "code": "f0b66",
@@ -275,6 +307,14 @@
       "name": "fa-calendar_minus_o"
     },
     {
+      "id": "clock-none",
+      "group": "clock",
+      "code": "",
+      "char": "",
+      "name": "none",
+      "title": "None (no glyph)"
+    },
+    {
       "id": "clock-f0150",
       "group": "clock",
       "code": "f0150",
@@ -308,6 +348,14 @@
       "code": "f0b56",
       "char": "󰭖",
       "name": "md-account_clock"
+    },
+    {
+      "id": "divider-none",
+      "group": "divider",
+      "code": "",
+      "char": "",
+      "name": "none",
+      "title": "None (no glyph)"
     },
     {
       "id": "divider-2502",
@@ -364,6 +412,14 @@
       "code": "e0b1",
       "char": "",
       "name": "pl-left_soft_divider"
+    },
+    {
+      "id": "ellipsis-none",
+      "group": "ellipsis",
+      "code": "",
+      "char": "",
+      "name": "none",
+      "title": "None (no glyph)"
     },
     {
       "id": "ellipsis-2026",
