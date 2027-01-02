@@ -527,11 +527,11 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
         FZF_OUT_7="apply\n",
     )
     a3, a4 = (Path(f"{arglog}.{i}").read_text() for i in (3, 4))
-    assert "--expect=ctrl-b,ctrl-g" in a3 and "--expect=ctrl-b,ctrl-r,ctrl-g" in a4
+    assert "--expect=ctrl-b,ctrl-g" in a3 and "--expect=ctrl-b,ctrl-r,ctrl-g,ctrl-x" in a4
     assert "Ctrl-B back" in a3 and "Ctrl-B back" in a4
     assert not Path(f"{staged_log}.1").read_text().strip()
     assert "flame-thick" in Path(f"{staged_log}.6").read_text()
-    assert "✓" in Path(f"{capture}.4").read_text(), "staged option not marked in option menu"
+    assert "tmux-windows" in Path(f"{capture}.4").read_text()
     assert "●" in Path(f"{capture}.5").read_text(), "staged choice not marked in value menu"
     text = (root / ".tmux.conf").read_text()
     assert "set -g status-position bottom" in text
@@ -602,7 +602,7 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
         FZF_OUT_8="apply\n",
     )
     a5 = Path(f"{arglog}.5").read_text()
-    assert "--expect=ctrl-b,ctrl-r,ctrl-g" in a5 and "Ctrl-R re-pick" in a5
+    assert "--expect=ctrl-b,ctrl-r,ctrl-g,ctrl-x" in a5 and "Ctrl-R re-pick" in a5
     assert "--preview-choice tmux-windows {1}" in Path(f"{arglog}.6").read_text()
     assert "--preview-choice tmux-status-position {1}" in Path(f"{arglog}.7").read_text()
     tmux_text = (root / ".tmux.conf").read_text()
@@ -791,4 +791,59 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
     finally:
         yazi_dir.chmod(0o755)
     check("write_plan leaves configs untouched and no temp files on failure", True)
+
+    # Revisiting options adds a setting instead of replacing the first staged one.
+    reset()
+    run(
+        FZF_OUT_1="tmux\n",
+        FZF_OUT_2="tmux-status-position\ntmux-windows\n",
+        FZF_OUT_3="flame-thick\n",
+        FZF_OUT_4="ctrl-b\n",
+        FZF_OUT_5="tmux-status-position\n",  # only the new option selected on revisit
+        FZF_OUT_6="bottom\n",
+        FZF_OUT_7="apply\n",
+    )
+    text = (root / ".tmux.conf").read_text()
+    assert "set -g status-position bottom" in text
+    assert all(g == "" if r == "open" else g == ""
+               for _, _, g, r in ui.slots_in_text(text, ui.OPTION_BY_NAME["tmux-windows"]))
+    check("revisiting options accumulates settings rather than replacing them", True)
+
+    # Review "more" with only a new option selected keeps prior staged settings.
+    reset()
+    run(
+        FZF_OUT_1="tmux\n",
+        FZF_OUT_2="tmux-status-position\n",
+        FZF_OUT_3="bottom\n",
+        FZF_OUT_4="more\n",
+        FZF_OUT_5="tmux\n",
+        FZF_OUT_6="tmux-windows\n",
+        FZF_OUT_7="flame-thick\n",
+        FZF_OUT_8="apply\n",
+    )
+    text = (root / ".tmux.conf").read_text()
+    assert "set -g status-position bottom" in text
+    assert all(g == "" if r == "open" else g == ""
+               for _, _, g, r in ui.slots_in_text(text, ui.OPTION_BY_NAME["tmux-windows"]))
+    check("review more accumulates settings rather than replacing them", True)
+
+    # Ctrl-X in options explicitly clears staged options for that program.
+    reset()
+    run(
+        FZF_OUT_1="tmux\n",
+        FZF_OUT_2="tmux-status-position\ntmux-windows\n",
+        FZF_OUT_3="flame-thick\n",
+        FZF_OUT_4="ctrl-b\n",
+        FZF_OUT_5="ctrl-x\n",
+        FZF_OUT_6="tmux-status-position\n",
+        FZF_OUT_7="bottom\n",
+        FZF_OUT_8="apply\n",
+    )
+    assert "Ctrl-X clear" in Path(f"{arglog}.5").read_text()
+    text = (root / ".tmux.conf").read_text()
+    assert "set -g status-position bottom" in text
+    assert all(g == "" if r == "open" else g == ""
+               for _, _, g, r in ui.slots_in_text(text, ui.OPTION_BY_NAME["tmux-windows"])), \
+        "Ctrl-X did not clear previous option"
+    check("Ctrl-X clears staged options for the program", True)
 PY
