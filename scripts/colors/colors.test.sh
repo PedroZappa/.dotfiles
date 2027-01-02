@@ -274,4 +274,41 @@ grep -q '\["\$HOME/.dotfiles/omarchy/zedro-dracula/"\]="\$HOME/.config/omarchy/t
   || fail 'scripts/arch/sym.sh does not link the Omarchy Zedro theme'
 pass 'both installers symlink the generated Omarchy Zedro theme'
 
+# 14. OpenCode generated theme and its override layer.
+python3 - <<'PY' || fail 'OpenCode generated theme or override layer is invalid'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, 'scripts/colors')
+import generate, opencode_theme as ot
+
+flat = generate.load_palette(generate.PALETTE_FILE)
+overrides = ot.parse_overrides(ot.OVERRIDES_FILE)
+theme = json.loads(Path('opencode/themes/zedro-dracula.json').read_text())
+assert theme == ot.build(flat, overrides), 'generated theme drifted from builder'
+assert theme['$schema'] == 'https://opencode.ai/theme.json'
+base, hue = theme['base'], theme['dark']['hue']
+assert base['categorical'], 'missing categorical hues'
+for name in ot.HUES:
+    assert set(hue[name]) == set(ot.STEPS), f'incomplete hue {name}'
+for alias in ('accent', 'interactive', 'neutral'):
+    assert hue[alias].startswith('$hue.'), f'missing hue alias {alias}'
+derived = ot.derive_system(flat)
+assert base['background']['base'] == derived['bg']
+assert base['text']['base'] == derived['fg']
+assert base['syntax']['keyword'] == derived['syntax_keyword']
+assert ot.build(flat, {'text.base': 'accent.green'})['base']['text']['base'] == flat['accent.green']
+for bad in ({'text.base': '#123456'}, {'text.unknown': 'base.fg'}, {'unknown.base': 'base.fg'}):
+    try:
+        ot.build(flat, bad)
+    except SystemExit:
+        continue
+    raise AssertionError(f'accepted invalid override {bad}')
+setup = Path('scripts/setup.sh').read_text()
+sym = Path('scripts/arch/sym.sh').read_text()
+assert 'for name in AGENTS.md opencode.json agents commands skills themes; do' in setup
+assert '["$HOME/.dotfiles/opencode/themes/"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/themes"' in sym
+print('OpenCode theme V2 shape, fail-closed overrides, and installers passed')
+PY
+pass 'OpenCode generated theme matches V2 schema, validates overrides, and is linked'
+
 printf '%s\n' 'all color checks passed'

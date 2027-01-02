@@ -114,6 +114,10 @@ ANSI terminal colors. Templates in `colors/templates/` are rendered by
 - `fuzzel.ini`, `fuzzel/fuzzel.ini`, `fzf/fzf.conf`
 - `btop/themes/zedro-dracula.theme`, `zed/themes/dracula.json`
 - `omarchy/zedro-dracula/colors.toml`
+- `opencode/themes/zedro-dracula.json` — built by `scripts/colors/opencode_theme.py`
+  from the system-derived terminal palette plus per-token overrides in
+  `colors/opencode-theme-overrides.toml` (select with `theme.name = "zedro-dracula"`
+  in `~/.config/opencode/cli.json`)
 
 `ghostty/config` is hand-maintained but validated against the same ANSI 16 map.
 
@@ -122,6 +126,11 @@ make colors                              # regenerate after editing the TOML
 make check-colors                        # fail on drift or off-palette literals
 python3 scripts/colors/generate.py --list  # list generated targets
 ```
+
+To tweak an individual OpenCode TUI color, add a dotted key to
+`colors/opencode-theme-overrides.toml` (for example `"syntax.keyword" =
+"accent.purple"`), using a palette token or an on-palette hex, then run
+`make colors`. Unknown paths and off-palette values fail closed.
 
 `.zshenv` exports `FZF_DEFAULT_OPTS_FILE` so every fzf menu uses the generated
 palette. Hand-synced configs (`starship.toml`, `kitty/kitty.conf`,

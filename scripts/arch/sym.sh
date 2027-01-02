@@ -74,6 +74,7 @@ declare -A FILES=(
     ["$HOME/.dotfiles/opencode/AGENTS.md"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
     ["$HOME/.dotfiles/opencode/commands"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
     ["$HOME/.dotfiles/opencode/agents"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/agents"
+    ["$HOME/.dotfiles/opencode/themes/"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/themes"
 )
 
 # Add VSCode

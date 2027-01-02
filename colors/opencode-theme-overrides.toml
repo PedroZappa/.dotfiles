@@ -1,0 +1,25 @@
+# Per-token overrides for the generated OpenCode theme.
+#
+# The base theme is derived from colors/zedro-dracula.toml using the same
+# inputs as OpenCode's `system` theme (terminal foreground/background + ANSI
+# 1-6, 9-10, with luma-derived surfaces). Every key below is applied on top of
+# that derived theme before OpenCode reads opencode/themes/zedro-dracula.json.
+#
+# Keys are dotted paths into the V2 theme tree; values must be either a
+# palette token reference ("group.key") or a hex literal from the palette.
+# Unknown paths or off-palette values fail `make colors`.
+#
+# Uncomment or add entries to tweak individual colors, then run `make colors`.
+# OpenCode watches cli.json/themes and reloads live; use /themes if needed.
+#
+# Examples:
+# "text.base" = "base.fg"
+# "text.muted" = "base.comment"
+# "text.action.primary.base" = "accent.green"
+# "background.base" = "accent.surface"
+# "background.raised.base" = "base.bg"
+# "border.base" = "accent.purple_soft"
+# "diff.background.added" = "accent.green"
+# "syntax.keyword" = "accent.purple"
+# "syntax.string" = "base.yellow"
+# "@dialog.background.base" = "base.menu"

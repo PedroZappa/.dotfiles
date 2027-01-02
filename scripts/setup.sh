@@ -54,7 +54,7 @@ fi
 
 # OpenCode
 OC="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
-for name in AGENTS.md opencode.json agents commands skills; do
+for name in AGENTS.md opencode.json agents commands skills themes; do
   link "$DOTFILES/opencode/$name" "$OC/$name"
 done
 link "$DOTFILES/scripts/opencode/project-usage.mjs" "$HOME/.local/bin/project-usage"
