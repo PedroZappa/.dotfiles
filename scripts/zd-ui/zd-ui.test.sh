@@ -39,7 +39,11 @@ cmap = __import__("fontTools.ttLib", fromlist=["TTFont"]).TTFont("/usr/share/fon
 check("all catalog glyphs exist in installed Nerd Font (or are standard Unicode)", all(
     int(code, 16) in cmap
     for p in pairs for code in (p["open"], p["close"])
-) and all(int(g["code"], 16) in cmap for g in glyphs if int(g["code"], 16) >= 0xE000))
+) and all(int(g["code"], 16) in cmap for g in glyphs if g.get("code") and int(g["code"], 16) >= 0xE000))
+glyph_groups = {g["group"] for g in glyphs}
+none_choices = [g for g in glyphs if g["name"] == "none"]
+check("every glyph group has a no-glyph choice", {g["group"] for g in none_choices} == glyph_groups
+      and all(g["code"] == "" and g["char"] == "" for g in none_choices))
 check("all 18 options defined with unique names", len(ui.OPTIONS) == 18 and len(ui.OPTION_BY_NAME) == 18)
 check("window tabs grouped and pane pad slot present", (
     ui.EXPECTED_SLOTS["tmux-windows"] == 4
@@ -158,6 +162,41 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
     assert "a/.tmux.conf" in d and "\x1b[38;2;" in d
     check("--diff prints coloured single-option diff", True)
 
+    # Every glyph option accepts a "none" choice that clears the glyph.
+    none_cases = [
+        ("tmux-window-sep-glyph", "separator-none"),
+        ("tmux-icon-session", "session-none"),
+        ("tmux-icon-active-window", "active-window-none"),
+        ("tmux-icon-date", "date-none"),
+        ("tmux-icon-clock", "clock-none"),
+        ("tmux-icon-divider", "divider-none"),
+        ("tmux-tab-ellipsis", "ellipsis-none"),
+    ]
+    for name, cid in none_cases:
+        reset()
+        opt = ui.OPTION_BY_NAME[name]
+        choice = ui.find_choice(opt, cid, cat)
+        assert choice["char"] == ""
+        expected = ui.render_option(originals[opt.relpath].decode(), opt, ui.choice_values(choice, opt))
+        run("--set", name, cid)
+        assert (root / opt.relpath).read_text() == expected
+        assert re.search(rf"^{re.escape(name)}\s+{re.escape(cid)}\s+\(none\)$", run("--current").stdout, re.M)
+        assert "\x1b[38;2;" in run("--preview-choice", name, cid).stdout
+    check("all 7 glyph options apply a no-glyph choice, detect as (none), and preview cleanly", True)
+
+    # No-glyph window separator keeps spacing and can be switched back to a glyph.
+    reset()
+    d = run("--diff", "tmux-window-sep-glyph", "separator-none").stdout
+    assert '+set -g window-status-separator "#[fg=${zd_green},bold]  "' in d
+    check("--diff shows no-glyph window separator change", True)
+    run("--set", "tmux-window-sep-glyph", "separator-none")
+    assert 'set -g window-status-separator "#[fg=${zd_green},bold]  "' in (root / ".tmux.conf").read_text()
+    assert "║" not in (root / ".tmux.conf").read_text()
+    run("--set", "tmux-window-sep-glyph", "separator-2502")
+    assert 'set -g window-status-separator "#[fg=${zd_green},bold] │ "' in (root / ".tmux.conf").read_text()
+    check("window separator toggles between no glyph and a glyph", True)
+
+    reset()
     cases = [
         ("tmux-window-sep-glyph", "separator-276f"),
         ("tmux-window-sep-color", "zd_cyan"),

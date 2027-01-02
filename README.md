@@ -315,6 +315,8 @@ dconf dump /org/gnome/shell/extensions/ > ~/.dotfiles/gnome-shell-extension.ini
   separators, and tmux presentation for yazi, Neovim lualine, and tmux
   window tabs, pane titles, icons, alerts, and status layout. Catalogs live in
   `scripts/zd-ui/{pairs,glyphs,choices}.json` (Nerd Font 3.5.1 names).
+  Every glyph option also offers a `none` choice that removes the glyph while
+  keeping its spacing (e.g. the tmux window separator).
   Supports `--list`, `--current`, `--check`, `--preview-*`, `--diff OPTION
   CHOICE`, `--set OPTION CHOICE`, and `--no-apply`.
 - `make wizard` runs the opt-in vault workflow wizard (see above).
