@@ -54,8 +54,10 @@ What it does:
 - **Linux desktop:** links `eww`, `hypr`, `waybar`, and
   `omarchy/zedro-dracula` → `~/.config/omarchy/themes/zedro-dracula`.
 - **OpenCode:** links `AGENTS.md`, `opencode.json`, `agents/`, `commands/`,
-  `skills/` into `~/.config/opencode/`, and
+  `skills/`, and generated `themes/` into `~/.config/opencode/`, and
   `scripts/opencode/project-usage.mjs` → `~/.local/bin/project-usage`.
+  `cli.json` stays machine-local; select the generated theme with
+  `"theme": { "name": "zedro-dracula", "mode": "dark" }` there.
 - **Private agent memory:** clones `git@github.com:PedroZappa/agent-memory.git`
   into `~/.local/share/opencode/agent-memory` when SSH access works, and links
   its `files/` directory to `~/.local/share/opencode/files`. Without access,
@@ -113,7 +115,9 @@ ANSI terminal colors. Templates in `colors/templates/` are rendered by
 - `eww/eww.scss`, `waybar/style.css`, `gtk/gtk-{3,4}.0/gtk.css`
 - `fuzzel.ini`, `fuzzel/fuzzel.ini`, `fzf/fzf.conf`
 - `btop/themes/zedro-dracula.theme`, `zed/themes/dracula.json`
-- `omarchy/zedro-dracula/colors.toml`
+- `omarchy/zedro-dracula/colors.toml` — built by `scripts/colors/omarchy_theme.py`
+  from the base template plus per-key overrides in
+  `colors/omarchy-theme-overrides.toml`
 - `opencode/themes/zedro-dracula.json` — built by `scripts/colors/opencode_theme.py`
   from the system-derived terminal palette plus per-token overrides in
   `colors/opencode-theme-overrides.toml` (select with `theme.name = "zedro-dracula"`
@@ -127,19 +131,46 @@ make check-colors                        # fail on drift or off-palette literals
 python3 scripts/colors/generate.py --list  # list generated targets
 ```
 
-To tweak an individual OpenCode TUI color, add a dotted key to
-`colors/opencode-theme-overrides.toml` (for example `"syntax.keyword" =
-"accent.purple"`), using a palette token or an on-palette hex, then run
-`make colors`. Unknown paths and off-palette values fail closed.
+Both themes start from the global palette and accept a separate override layer
+that is applied before the theme consumer reads it. Override values are palette
+token references (`"accent.purple"`), hex literals from `zedro-dracula.toml`, or
+(for Omarchy's two border keys) Omarchy gradient/rgba strings. Unknown keys,
+unknown paths, and off-palette values fail `make colors` closed.
+
+**OpenCode TUI theme** (`colors/opencode-theme-overrides.toml`):
+
+- `scripts/colors/opencode_theme.py` reproduces OpenCode's `system` derivation
+  from the terminal palette, then applies your overrides to
+  `opencode/themes/zedro-dracula.json`.
+- Add dotted paths to V2 theme tokens (relative to `base`, or prefixed with
+  `base.` / `dark.`), for example `"syntax.keyword" = "accent.purple"` or
+  `"background.raised.base" = "base.bg"`.
+- Run `make colors`; OpenCode watches the theme file and reloads live (use
+  `/themes` if needed). `theme.name = "zedro-dracula"` must be set in
+  `~/.config/opencode/cli.json`.
+
+**Omarchy OS-level theme** (`colors/omarchy-theme-overrides.toml`):
+
+- `scripts/colors/omarchy_theme.py` renders the base `colors.toml` and applies
+  your overrides to `omarchy/zedro-dracula/colors.toml`.
+- Keys are any resolved `omarchy-theme-color --all` name, for example
+  `"accent" = "accent.purple"`, `"color4" = "accent.purple"`, or
+  `"hyprland_active_border" = "purple green 45deg"`.
+- Omarchy only fills unset aliases, so override both a semantic key and its ANSI
+  counterpart when you want them to move together (`accent` and `color4`).
+  `color0`, `color7`, and `cursor` are always recomputed from `background`,
+  `foreground`, and `bright_foreground` — override those controlling keys.
+- Run `make colors`, then `omarchy theme set zedro-dracula` to bake the palette
+  into the desktop's configs.
 
 `.zshenv` exports `FZF_DEFAULT_OPTS_FILE` so every fzf menu uses the generated
 palette. Hand-synced configs (`starship.toml`, `kitty/kitty.conf`,
 `scripts/tmux/choose-project.sh`) and named-color consumers (`nushell`,
 `weechat`, `mc`, `bat`, `spotify-player`) inherit from the ANSI 16 map.
 `scripts/colors/colors.test.sh` (part of `make check`) checks generated drift,
-rejects off-palette hex literals in active configs, and loads the palette in
-Neovim, kitty, ghostty, hypr, tmux, starship, and fzf. Apply the desktop theme
-with `omarchy theme set zedro-dracula`.
+rejects off-palette hex literals in active configs, verifies that both override
+layers fail closed, and loads the palette in Neovim, kitty, ghostty, hypr, tmux,
+starship, fzf, and `omarchy-theme-color`.
 
 ## Shell (zsh)
 

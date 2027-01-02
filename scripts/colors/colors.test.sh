@@ -311,4 +311,52 @@ print('OpenCode theme V2 shape, fail-closed overrides, and installers passed')
 PY
 pass 'OpenCode generated theme matches V2 schema, validates overrides, and is linked'
 
+# 15. Omarchy generated theme override layer.
+python3 - <<'PY' || fail 'Omarchy theme override layer is invalid'
+import shutil, subprocess, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, 'scripts/colors')
+import generate, omarchy_theme as ot
+
+flat = generate.load_palette(generate.PALETTE_FILE)
+overrides = ot.parse_overrides(ot.OVERRIDES_FILE)
+assert Path('omarchy/zedro-dracula/colors.toml').read_text() == ot.render(flat), \
+    'generated Omarchy theme drifted from builder'
+probe = ot.build(flat, {
+    'color4': 'accent.purple',
+    'bright_foreground': 'accent.yellow',
+    'hyprland_active_border': 'purple green 45deg',
+})
+assert probe['color4'] == flat['accent.purple']
+assert probe['bright_foreground'] == flat['accent.yellow']
+for bad in (
+    {'unknown_key': 'base.fg'},
+    {'accent': '#123456'},
+    {'cursor': 'accent.green'},
+    {'color0': 'base.bg'},
+    {'color7': 'base.fg'},
+    {'hyprland_active_border': '$(touch /tmp/pwn)'},
+):
+    try:
+        ot.build(flat, bad)
+    except SystemExit:
+        continue
+    raise AssertionError(f'accepted invalid override {bad}')
+if shutil.which('omarchy-theme-color'):
+    with tempfile.TemporaryDirectory(prefix='omarchy-theme-', dir='/tmp/opencode') as tmp:
+        path = Path(tmp) / 'colors.toml'
+        path.write_text(ot.format_colors(probe), encoding='utf-8')
+        resolved = dict(
+            line.split('\t', 1)
+            for line in subprocess.check_output(
+                ['omarchy-theme-color', '--file', str(path), '--all'], text=True,
+            ).splitlines()
+        )
+        assert resolved['color4'] == flat['accent.purple']
+        assert resolved['cursor'] == flat['accent.yellow'], 'cursor must follow bright_foreground'
+        assert resolved['hyprland_active_border'] == 'purple green 45deg'
+print('Omarchy override resolution and fail-closed validation passed')
+PY
+pass 'Omarchy generated theme validates overrides and resolves through omarchy-theme-color'
+
 printf '%s\n' 'all color checks passed'
