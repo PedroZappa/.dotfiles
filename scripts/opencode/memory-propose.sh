@@ -7,6 +7,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/memory-lock.sh"
 DEFAULT_REMOTE="git@github.com:PedroZappa/agent-memory.git"
 
 usage() {
@@ -64,7 +65,7 @@ if [[ -z "$HOST" ]]; then
   HOST="$(hostname -s 2>/dev/null || printf 'unknown')"
 fi
 HOST="$(printf '%s' "$HOST" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9._-]/-/g; s/^-*//; s/-*$//')"
-[[ -n "$HOST" ]] || die "cannot determine host namespace; pass --host"
+[[ "$HOST" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || die "invalid host namespace: $HOST"
 
 if (( ${#MESSAGES[@]} > 0 )); then
   TEXT="$(printf '%s\n' "${MESSAGES[@]}")"
@@ -86,7 +87,7 @@ if [[ "$TEXT" == *"<!-- proposal:"* || "$TEXT" == *"<!-- proposal-end -->"* ]]; 
 fi
 
 export GIT_TERMINAL_PROMPT=0
-export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=10}"
 
 STAMP="$(date -u +%Y-%m-%dT%H%M%SZ)"
 ID="$(printf '%s\n%s\n%s\n' "$HOST" "$CATEGORY" "$TEXT" | git hash-object --stdin)"
@@ -101,27 +102,18 @@ fi
 
 PROPOSAL_DIR="${PROPOSAL_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/opencode/memory-proposals}"
 LOCK="${PROPOSAL_DIR}.lock"
+git check-ref-format "refs/heads/$BRANCH" || die "invalid branch name: $BRANCH"
 
-acquire_lock() {
-  if mkdir "$LOCK" 2>/dev/null; then
-    printf '%s\n' "$$" > "$LOCK/pid"
-    return 0
+memory_lock_acquire "$LOCK" || die "another proposal is already running"
+PUSHED=0
+cleanup() {
+  if (( ! PUSHED )) && [[ -d "$PROPOSAL_DIR/.git" ]]; then
+    git -C "$PROPOSAL_DIR" reset -q --hard HEAD 2>/dev/null || true
+    git -C "$PROPOSAL_DIR" clean -qfd 2>/dev/null || true
   fi
-  if [[ -f "$LOCK/pid" ]] && kill -0 "$(cat "$LOCK/pid")" 2>/dev/null; then
-    printf 'memory-propose: another proposal is already running\n' >&2
-    return 1
-  fi
-  rm -rf "$LOCK"
-  if mkdir "$LOCK" 2>/dev/null; then
-    printf '%s\n' "$$" > "$LOCK/pid"
-    return 0
-  fi
-  printf 'memory-propose: could not acquire lock\n' >&2
-  return 1
+  memory_lock_release "$LOCK"
 }
-
-acquire_lock || exit 1
-trap 'rm -rf "$LOCK"' EXIT
+trap cleanup EXIT
 
 if [[ ! -e "$PROPOSAL_DIR/.git" ]]; then
   mkdir -p "$PROPOSAL_DIR"
@@ -133,7 +125,7 @@ git -C "$PROPOSAL_DIR" fetch -q origin
 if git -C "$PROPOSAL_DIR" show-ref --verify --quiet "refs/heads/$BRANCH"; then
   git -C "$PROPOSAL_DIR" checkout -q "$BRANCH"
   if git -C "$PROPOSAL_DIR" show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
-    git -C "$PROPOSAL_DIR" pull -q --rebase --autostash origin "$BRANCH"
+    git -C "$PROPOSAL_DIR" rebase -q --autostash "origin/$BRANCH"
   fi
 elif git -C "$PROPOSAL_DIR" show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
   git -C "$PROPOSAL_DIR" checkout -q -b "$BRANCH" "origin/$BRANCH"
@@ -156,8 +148,9 @@ fi
 
 git -C "$PROPOSAL_DIR" add -- "$INBOX_REL"
 git -C "$PROPOSAL_DIR" diff --cached --check
-MEM_AUDIT_DIR="$PROPOSAL_DIR" "$SCRIPT_DIR/memory-audit.sh"
+MEM_AUDIT_REQUIRED=1 MEM_AUDIT_DIR="$PROPOSAL_DIR" "$SCRIPT_DIR/memory-audit.sh"
 
 git -C "$PROPOSAL_DIR" commit -q -m "memory(proposal): ${HOST} ${STAMP}"
 git -C "$PROPOSAL_DIR" push -q origin "HEAD:refs/heads/$BRANCH"
+PUSHED=1
 printf 'memory-propose: pushed %s (%s) to %s\n' "$ID" "$INBOX_REL" "$BRANCH"

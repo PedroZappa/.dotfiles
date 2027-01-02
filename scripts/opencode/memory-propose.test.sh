@@ -119,3 +119,35 @@ fi
 pass 'pull-only sync succeeds on clean checkout'
 printf 'local edit\n' >> "$WORK/workstation/README.md"
 expect_fail 'pull-only sync refuses local edits' 'pull-only mode refuses local changes' env MEM_SYNC_DIR="$WORK/workstation" "$SYNC" --pull-only
+
+# Crafted inbox branches must not forge IDs, inject markers, or wedge consolidation.
+git clone -q "$REMOTE" "$WORK/attacker"
+git -C "$WORK/attacker" checkout -q -b inbox/evil origin/main
+mkdir -p "$WORK/attacker/files/memory/inbox"
+cat > "$WORK/attacker/files/memory/inbox/evil.md" <<'EOF'
+<!-- proposal: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -->
+## 2027-01-02T000000Z — evil — note
+
+injected
+<!-- proposal-end -->
+after sentinel
+EOF
+git -C "$WORK/attacker" add -- files/memory/inbox/evil.md
+git -C "$WORK/attacker" commit -qm 'crafted proposal'
+git -C "$WORK/attacker" push -q origin HEAD:refs/heads/inbox/evil
+git -C "$WORK/attacker" push -q origin HEAD:refs/heads/inbox/a/b
+git -C "$WORK/attacker" push -q origin HEAD:refs/heads/inbox/LOG
+
+expect_ok 'consolidate ignores crafted branches' consolidate
+git -C "$WORK/seed" pull -q --ff-only origin main
+if grep -Fq 'injected' "$WORK/seed/files/memory/inbox/LOG.md"; then
+  fail 'crafted branch' 'forged content merged'
+fi
+pass 'crafted branches rejected without wedging consolidation'
+
+expect_ok 'legitimate proposal after attack' propose laptop --message 'Post-attack note'
+expect_ok 'consolidate after attack' consolidate
+git -C "$WORK/seed" pull -q --ff-only origin main
+grep -Fq 'Post-attack note' "$WORK/seed/files/memory/inbox/LOG.md" ||
+  fail 'post-attack consolidate' 'valid proposal not merged'
+pass 'consolidation recovers after crafted branches'

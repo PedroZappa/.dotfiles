@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Always-on consolidation of agent memory proposals on HA OS.
 #
-# Reads append-only `inbox/<host>` branches pushed by workstations, records
-# unique proposal blocks in files/memory/inbox/LOG.md, updates the processed
-# ledger, optionally runs a semantic consolidator over the pending blocks, and
-# audits + pushes canonical main.
+# Reads append-only `inbox/<host>` branches pushed by workstations, verifies
+# each proposal ID against its content, records unseen blocks in
+# files/memory/inbox/LOG.md, updates the processed ledger, optionally runs a
+# semantic consolidator over the pending blocks, and audits + pushes main.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/memory-lock.sh"
 DEFAULT_REMOTE="git@github.com:PedroZappa/agent-memory.git"
 
 usage() {
@@ -46,41 +47,26 @@ while (($#)); do
 done
 
 export GIT_TERMINAL_PROMPT=0
-export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=10}"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode-memcons.XXXXXX")"
-LOCK=""
+COMMITTED=0
 
 cleanup() {
-  [[ -n "$LOCK" ]] && rm -rf "$LOCK"
+  if (( ! DRY_RUN && ! COMMITTED )) && [[ -d "$MEM_DIR/.git" ]]; then
+    git -C "$MEM_DIR" reset -q --hard HEAD 2>/dev/null || true
+  fi
+  memory_lock_release "${MEM_DIR}.lock"
   rm -rf "$TMP"
 }
 trap cleanup EXIT
-
-acquire_lock() {
-  if mkdir "$LOCK" 2>/dev/null; then
-    printf '%s\n' "$$" > "$LOCK/pid"
-    return 0
-  fi
-  if [[ -f "$LOCK/pid" ]] && kill -0 "$(cat "$LOCK/pid")" 2>/dev/null; then
-    printf 'memory-consolidate: another consolidation is already running\n' >&2
-    return 1
-  fi
-  rm -rf "$LOCK"
-  if mkdir "$LOCK" 2>/dev/null; then
-    printf '%s\n' "$$" > "$LOCK/pid"
-    return 0
-  fi
-  printf 'memory-consolidate: could not acquire lock\n' >&2
-  return 1
-}
 
 if (( DRY_RUN )); then
   MEM_DIR="$TMP/checkout"
   git clone -q "$REMOTE" "$MEM_DIR"
 else
-  LOCK="${MEM_DIR}.lock"
-  acquire_lock || exit 1
+  memory_lock_acquire "${MEM_DIR}.lock" ||
+    die "another consolidation is already running"
   if [[ ! -e "$MEM_DIR/.git" ]]; then
     mkdir -p "$MEM_DIR"
     git clone -q "$REMOTE" "$MEM_DIR"
@@ -90,7 +76,7 @@ fi
 git -C "$MEM_DIR" fetch -q origin
 if ! (( DRY_RUN )); then
   git -C "$MEM_DIR" checkout -q main
-  git -C "$MEM_DIR" pull -q --ff-only origin main
+  git -C "$MEM_DIR" merge --ff-only origin/main
 fi
 
 LEDGER_REL="files/memory/inbox/.processed"
@@ -112,30 +98,67 @@ while IFS= read -r ref; do
   [[ -n "$ref" ]] || continue
   branch="${ref#refs/remotes/origin/}"
   host="${branch#inbox/}"
+  # Reject/narrow nested or invalid inbox namespaces without wedging later runs.
+  [[ "$host" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || {
+    printf 'memory-consolidate: ignoring invalid inbox ref %s\n' "$branch" >&2
+    continue
+  }
   rel="files/memory/inbox/$host.md"
   if ! git -C "$MEM_DIR" cat-file -e "$ref:$rel" 2>/dev/null; then
     continue
   fi
-  git -C "$MEM_DIR" show "$ref:$rel" | awk '
+  git -C "$MEM_DIR" show "$ref:$rel" | awk -v ledger="$PROCESSED_IDS" -v source="$branch" '
+    BEGIN {
+      while ((getline line < ledger) > 0) {
+        split(line, parts, /[[:space:]]+/)
+        if (parts[1] != "") seen[parts[1]]=1
+      }
+      close(ledger)
+    }
+    function emit() {
+      if (id == "") return
+      if (bad || block !~ /^<!-- proposal: /) {
+        printf "memory-consolidate: ignoring malformed proposal in %s\n", source > "/dev/stderr"
+        return
+      }
+      if (seen[id]) return
+      print id
+      printf "%s", block
+      print "<!-- proposal-end -->"
+    }
     /^<!-- proposal: / {
-      if (id != "") { print id; printf "%s", block; print "<!-- proposal-end -->" }
+      emit()
       id = $0
       sub(/^<!-- proposal: /, "", id)
       sub(/ -->$/, "", id)
       block = "<!-- proposal: " id " -->\n"
+      bad = (id !~ /^[0-9a-f]{40}$/)
       next
     }
-    id != "" { block = block $0 "\n" }
-    END { if (id != "") { print id; printf "%s", block; print "<!-- proposal-end -->" } }
+    id != "" {
+      if ($0 == "<!-- proposal-end -->" || $0 ~ /^<!-- proposal: /) bad = 1
+      block = block $0 "\n"
+    }
+    END { emit() }
   ' | while IFS= read -r id; do
-    [[ "$id" =~ ^[0-9a-f]{40}$ ]] || die "malformed proposal id in $branch"
+    [[ "$id" =~ ^[0-9a-f]{40}$ ]] || continue
     block=""
     while IFS= read -r line && [[ "$line" != "<!-- proposal-end -->" ]]; do
       block+="$line"$'\n'
     done
-    if grep -Fxq "$id" "$PROCESSED_IDS"; then
+    header="$(printf '%s\n' "$block" | sed -n '2p')"
+    [[ "$header" =~ ^##\ [0-9TZ:-]+\ —\ ([a-z0-9][a-z0-9._-]*)\ —\ (preference|fact|decision|correction|task|note)$ ]] || continue
+    hdr_host="${BASH_REMATCH[1]}"
+    category="${BASH_REMATCH[2]}"
+    [[ "$hdr_host" == "$host" ]] || continue
+    # Verify the content-addressed ID so forged or tampered blocks are rejected.
+    text="$(printf '%s\n' "$block" | tail -n +4)"
+    text="${text%$'\n'}"
+    expected="$(printf '%s\n%s\n%s\n' "$hdr_host" "$category" "$text" | git -C "$MEM_DIR" hash-object --stdin)"
+    [[ "$expected" == "$id" ]] || {
+      printf 'memory-consolidate: ignoring forged proposal id %s in %s\n' "$id" "$branch" >&2
       continue
-    fi
+    }
     printf '%s\n' "$id" >> "$IDS"
     (( written > 0 )) && printf '\n' >> "$PENDING"
     printf '%s' "$block" >> "$PENDING"
@@ -181,7 +204,8 @@ if [[ -n "$CONSOLIDATOR" ]]; then
 fi
 
 git -C "$MEM_DIR" diff --cached --check
-MEM_AUDIT_DIR="$MEM_DIR" "$SCRIPT_DIR/memory-audit.sh"
+MEM_AUDIT_REQUIRED=1 MEM_AUDIT_DIR="$MEM_DIR" "$SCRIPT_DIR/memory-audit.sh"
 git -C "$MEM_DIR" commit -q -m "memory(consolidate): ${count} proposal(s)"
 git -C "$MEM_DIR" push -q origin main
+COMMITTED=1
 printf 'memory-consolidate: merged %s proposal(s) into main\n' "$count"
