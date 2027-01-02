@@ -12,7 +12,7 @@ return {
 				ccc.picker.ansi_escape()
 			},
 			highlighter = {
-				auto_enable = true,
+				auto_enable = false, -- nvim-colorizer.lua paints colors; keep ccc for picking
 				lsp = true,
 			},
 			alpha_show = "auto",
@@ -27,9 +27,5 @@ return {
 				ccc.input.cmyk,
 			}
 		})
-		-- enables highlighter when entering a buffer
-		vim.cmd [[
-			autocmd BufEnter * :CccHighlighterEnable
-		]]
 	end,
 }
