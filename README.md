@@ -56,11 +56,12 @@ What it does:
   `~/.local/bin/rex` ahead of Homebrew's unrelated Perl `(R)?ex` package.
 - **Linux desktop:** links `eww`, `hypr`, `waybar`, and
   `omarchy/zedro-dracula` → `~/.config/omarchy/themes/zedro-dracula`.
-- **OpenCode:** links `AGENTS.md`, `opencode.json`, `agents/`, `commands/`,
-  `skills/`, and generated `themes/` into `~/.config/opencode/`, and
-  `scripts/opencode/project-usage.mjs` → `~/.local/bin/project-usage`.
-  `cli.json` stays machine-local; select the generated theme with
-  `"theme": { "name": "zedro-dracula", "mode": "dark" }` there.
+- **OpenCode:** links `AGENTS.md`, `opencode.json`, `cli.json`, `agents/`,
+  `commands/`, `skills/`, and generated `themes/` into `~/.config/opencode/`,
+  and `scripts/opencode/project-usage.mjs` → `~/.local/bin/project-usage`.
+  `opencode/cli.json` selects the generated theme with
+  `"theme": { "name": "zedro-dracula", "mode": "dark" }`; host-specific CLI
+  overrides can be supplied via `OPENCODE_CLI_CONFIG_CONTENT`.
 - **Private agent memory:** clones `git@github.com:PedroZappa/agent-memory.git`
   into `~/.local/share/opencode/agent-memory` when SSH access works, and links
   its `files/` directory to `~/.local/share/opencode/files`. Without access,

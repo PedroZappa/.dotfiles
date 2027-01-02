@@ -336,7 +336,8 @@ for bad in ({'text.base': '#123456'}, {'text.unknown': 'base.fg'}, {'unknown.bas
     raise AssertionError(f'accepted invalid override {bad}')
 setup = Path('scripts/setup.sh').read_text()
 sym = Path('scripts/arch/sym.sh').read_text()
-assert 'for name in AGENTS.md opencode.json agents commands skills themes; do' in setup
+assert 'for name in AGENTS.md opencode.json cli.json agents commands skills themes; do' in setup
+assert '["$HOME/.dotfiles/opencode/cli.json"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/cli.json"' in sym
 assert '["$HOME/.dotfiles/opencode/themes/"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/themes"' in sym
 print('OpenCode theme V2 shape, fail-closed overrides, and installers passed')
 PY

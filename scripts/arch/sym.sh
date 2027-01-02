@@ -71,6 +71,7 @@ declare -A FILES=(
     ["$HOME/.dotfiles/spotify-player/"]="$HOME/.config/spotify-player"
     #["$HOME/.dotfiles/.mcphost.json"]="$HOME/.mcphost.json"
     ["$HOME/.dotfiles/opencode/opencode.json"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
+    ["$HOME/.dotfiles/opencode/cli.json"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/cli.json"
     ["$HOME/.dotfiles/opencode/AGENTS.md"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
     ["$HOME/.dotfiles/opencode/commands"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
     ["$HOME/.dotfiles/opencode/agents"]="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/agents"
@@ -103,7 +104,7 @@ create_symlink() {
     fi
 
     # Preserve a consumer machine's local OpenCode config
-    if [ "$SRC" = "$HOME/.dotfiles/opencode/opencode.json" ] && [ -f "$DEST" ] && [ ! -L "$DEST" ]; then
+    if { [ "$SRC" = "$HOME/.dotfiles/opencode/opencode.json" ] || [ "$SRC" = "$HOME/.dotfiles/opencode/cli.json" ]; } && [ -f "$DEST" ] && [ ! -L "$DEST" ]; then
         echo "${YEL}Skipping local consumer config: $DEST${D}" >&2
         return 0
     fi

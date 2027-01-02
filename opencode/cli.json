@@ -1,0 +1,30 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "theme": {
+    "name": "zedro-dracula",
+    "mode": "dark"
+  },
+  "animations": true,
+  "session": {
+    "scrollbar": false,
+    "thinking": "show",
+    "verbosity": "low",
+    "image_preview": true
+  },
+  "tabs": {
+    "layout": "horizontal",
+    "indicators": "status"
+  },
+  "diffs": {
+    "single": false,
+    "tree": true
+  },
+  "prompt": {
+    "image_preview": true
+  },
+  "attention": {
+    "notifications": true,
+    "sound": true,
+    "volume": 0.20000000000000004
+  }
+}
