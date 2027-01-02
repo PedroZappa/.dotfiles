@@ -6,6 +6,5 @@ return {
   markdown = true,               -- Markdown preview and TOC
   nerdcommenter = false,         -- Comment.nvim is the active comment plugin
   nvim_colorizer = true,         -- nvim-colorizer.lua is the active highlighter
-  nvim_highlight_colors = false, -- disabled in favor of nvim-colorizer.lua
   fidget = true,                 -- active notification + LSP progress UI; rest.nvim requires fidget.progress
 }
