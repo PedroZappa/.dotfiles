@@ -10,11 +10,14 @@ python3 - "$DOTFILES" "$SCRIPT_DIR" <<'PY'
 import importlib.util
 import json
 import os
+import pty
 import re
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 dotfiles, script_dir = map(Path, sys.argv[1:3])
@@ -92,6 +95,45 @@ finally:
     del os.environ[ui.STAGED_ENV]
 assert "make zd-ui --" not in ui.CONTROLS_TEXT
 check("staged env clears inheritance, ignores invalid ids, and controls use ARGS", True)
+
+# Real fzf smoke test: verify --expect and --multi keys against a pty.
+if shutil.which("fzf"):
+    def pty_fzf(args, keys):
+        master, slave = pty.openpty()
+        env = {**os.environ, "FZF_DEFAULT_OPTS": "", "TERM": "xterm-256color", "NO_COLOR": "1"}
+        env.pop("FZF_DEFAULT_OPTS_FILE", None)
+        proc = subprocess.Popen(
+            ["fzf", *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=slave, env=env,
+        )
+        os.close(slave)
+        proc.stdin.write(b"one\ntwo\n")
+        proc.stdin.close()
+        buf, deadline = b"", time.time() + 5
+        while time.time() < deadline and b"one" not in buf:
+            ready, _, _ = select.select([master], [], [], 0.1)
+            if ready:
+                buf += os.read(master, 65536)
+        for key in keys:
+            os.write(master, key)
+            time.sleep(0.08)
+        try:
+            out, _ = proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            out, _ = proc.communicate()
+        os.close(master)
+        return proc.returncode, out.decode("utf-8", "replace")
+
+    rc, out = pty_fzf(["--expect=ctrl-b,ctrl-r,ctrl-g"], [b"\x02"])
+    assert rc == 0 and out.splitlines()[0] == "ctrl-b", (rc, out)
+    rc, out = pty_fzf(
+        ["--multi", "--bind=ctrl-a:select-all,ctrl-x:deselect-all"], [b"\x01", b"\r"],
+    )
+    assert rc == 0 and out.splitlines() == ["one", "two"], (rc, out)
+    check("real fzf pty smoke test covers --expect and --multi select-all", True)
+else:
+    print("SKIP real fzf pty smoke test (fzf unavailable)")
 check("window tabs grouped and pane pad slot present", (
     ui.EXPECTED_SLOTS["tmux-windows"] == 4
     and ui.EXPECTED_SLOTS["tmux-panes"] == 3
@@ -434,6 +476,7 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
     a3, a4, a5 = (Path(f"{arglog}.{i}").read_text() for i in (3, 4, 5))
     assert "--preview-program {1}" in a1
     assert "--preview-option {1}" in a2 and "tmux-status-position" in Path(f"{capture}.2").read_text()
+    assert all("?:toggle-preview" in Path(f"{arglog}.{i}").read_text() for i in (1, 2, 3))
     assert "--preview-choice tmux-windows {1}" in a3
     assert "--preview-choice tmux-window-sep-glyph {1}" in a4
     assert "--preview-choice tmux-status-position {1}" in a5
@@ -706,4 +749,46 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
     )
     assert not list(review_tmp.glob("zd-ui-review-*.diff")), "review temp diff leaked"
     check("review diff temp file is cleaned up on cancel", True)
+
+    # Config drift is detected before applying.
+    orig_root = ui.ROOT
+    ui.ROOT = root
+    try:
+        snapshot = ui.snapshot_configs()
+        (root / ".tmux.conf").write_text("changed externally\n", encoding="utf-8")
+        try:
+            ui.check_no_drift(snapshot)
+        except ui.UIEditorError:
+            check("external config drift is detected", True)
+        else:
+            raise AssertionError("external config drift was not detected")
+    finally:
+        ui.ROOT = orig_root
+    reset()
+
+    # write_plan stages all files before replacing any, leaving configs intact on failure.
+    yazi_dir = root / "yazi"
+    yazi_dir.chmod(0o500)
+    try:
+        p = subprocess.run(
+            [sys.executable, "-c",
+             "import importlib.util, sys; "
+             "spec = importlib.util.spec_from_file_location('zd', sys.argv[1]); "
+             "m = importlib.util.module_from_spec(spec); sys.modules['zd'] = m; spec.loader.exec_module(m); "
+             "m.ROOT = __import__('pathlib').Path(sys.argv[2]); "
+             "m.write_plan({'.tmux.conf': (m.read_option(m.OPTION_BY_NAME['tmux-status-position']), "
+             "m.render_option(m.read_option(m.OPTION_BY_NAME['tmux-status-position']), "
+             "m.OPTION_BY_NAME['tmux-status-position'], "
+             "m.choice_values(m.find_choice(m.OPTION_BY_NAME['tmux-status-position'], 'bottom', m.load_catalogs()), "
+             "m.OPTION_BY_NAME['tmux-status-position']))), "
+             "'yazi/theme.toml': ('a', 'b')}, reload=False)",
+             script, str(root)],
+            capture_output=True, text=True, env=env,
+        )
+        assert p.returncode != 0, "expected write_plan failure"
+        assert (root / ".tmux.conf").read_bytes() == originals[".tmux.conf"]
+        assert not list(root.glob("yazi/theme.toml.*")), "temp file leaked"
+    finally:
+        yazi_dir.chmod(0o755)
+    check("write_plan leaves configs untouched and no temp files on failure", True)
 PY

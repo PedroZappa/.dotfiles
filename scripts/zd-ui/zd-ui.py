@@ -44,6 +44,11 @@ class Target:
     kind: str
     catalog: str  # "pairs", "glyphs:<group>", or "choices:<key>"
     slots: tuple[tuple[str, str], ...]  # (regex with value in group 2, role)
+    expected_slots: int = 0  # defaults to len(slots); override for alternating patterns
+
+    def __post_init__(self) -> None:
+        if not self.expected_slots:
+            object.__setattr__(self, "expected_slots", len(self.slots))
 
 
 OPTIONS: tuple[Target, ...] = (
@@ -70,6 +75,7 @@ OPTIONS: tuple[Target, ...] = (
             r'(?m)^(set -ga window-status-(?:format|current-format) "\$\{zd_(?:tab_edge|cur_cap)\})(.)(")$',
             "alternating",
         ),),
+        expected_slots=4,
     ),
     Target(
         "tmux-panes", "tmux", "tmux pane-title caps",
@@ -80,6 +86,7 @@ OPTIONS: tuple[Target, ...] = (
             # between the opening cap and the pane title
             (r'(?m)^(setw -ga pane-border-format "#\[bg=\$\{zd_surface\},fg=#\{[^\n]*?\},bold\])( *)(#P:")$', "pad"),
         ),
+        expected_slots=3,
     ),
     # tmux: divider between window tabs (glyph + color); glyph slots allow ""
     # so the "none" choice can clear an icon without removing its spacing
@@ -119,6 +126,7 @@ OPTIONS: tuple[Target, ...] = (
         "tmux-icon-divider", "tmux", "tmux status-right divider",
         ".tmux.conf", "glyph", "glyphs:divider",
         ((r'(?m)^(set -ga status-right "#\[bg=\$\{zd_surface\},fg=\$\{zd_green\}, bold\])(.*?)(")$', "value"),),
+        expected_slots=2,
     ),
     # tmux: alert markers, tab truncation ellipsis
     Target(
@@ -174,17 +182,7 @@ PROGRAMS: dict[str, tuple[str, str]] = {
 }
 
 OPTION_BY_NAME = {t.name: t for t in OPTIONS}
-EXPECTED_SLOTS = {
-    "yazi": 2, "nvim": 2,
-    "tmux-windows": 4, "tmux-panes": 3,
-    "tmux-window-sep-glyph": 1, "tmux-window-sep-color": 1,
-    "tmux-icon-session": 1, "tmux-icon-active-window": 1, "tmux-icon-date": 1,
-    "tmux-icon-clock": 1, "tmux-icon-divider": 2,
-    "tmux-alerts": 4, "tmux-tab-ellipsis": 1,
-    "tmux-status-position": 1, "tmux-status-justify": 1,
-    "tmux-pane-border-status": 1, "tmux-pane-border-lines": 1,
-    "tmux-status-lengths": 2,
-}
+EXPECTED_SLOTS = {option.name: option.expected_slots for option in OPTIONS}
 
 
 CONTROLS_TEXT = """\
@@ -211,7 +209,7 @@ Interactive keys (fzf)
   Ctrl-G           jump straight to the program menu from any menu
   Ctrl-R           in options> re-pick staged values for selected options
   Ctrl-D / Ctrl-U  page down / up in the value preview
-  ?                toggle the preview pane in value>
+  ?                toggle the preview pane
 
 CLI commands
   make zd-ui / zd-ui.py            interactive picker (default)
@@ -553,6 +551,25 @@ def render_option_preview(
     return "\n".join(lines) + "\n"
 
 
+def snapshot_configs() -> dict[str, str]:
+    """Snapshot on-disk option configs before an interactive session."""
+    seen: dict[str, str] = {}
+    for option in OPTIONS:
+        if option.relpath not in seen:
+            seen[option.relpath] = read_option(option)
+    return seen
+
+
+def check_no_drift(snapshot: dict[str, str]) -> None:
+    """Refuse to apply if a config file changed since the session started."""
+    for relpath, before in snapshot.items():
+        current = (ROOT / relpath).read_bytes().decode("utf-8")
+        if current != before:
+            raise UIEditorError(
+                f"{relpath} changed during the session; restart zd-ui to avoid overwriting it"
+            )
+
+
 def plan_selections(selections: list[tuple[Target, dict]], catalogs: dict) -> dict[str, tuple[str, str]]:
     """Compute (before, after) per file, chaining options that share a file."""
     before: dict[str, str] = {}
@@ -786,7 +803,7 @@ def pick_programs(catalogs: dict, staged: dict | None = None) -> list[str] | Non
             "--header=Step 1: choose programs · Tab toggles · Ctrl-A all · Enter continues · Esc cancels",
             "--preview=" + preview_cmd("--preview-program", "{1}"),
             "--preview-window=right:55%:wrap",
-            "--bind=ctrl-a:select-all,ctrl-x:deselect-all",
+            "--bind=ctrl-a:select-all,ctrl-x:deselect-all,?:toggle-preview",
         ],
         make_program_input(catalogs, colors, staged),
         staged=staged,
@@ -810,7 +827,7 @@ def pick_options(program: str, catalogs: dict, staged: dict | None = None) -> li
             f"--header=Step 2 ({program}): choose options · Tab toggles · Ctrl-A all · Ctrl-R re-pick · Ctrl-B back · Ctrl-G tools · Enter continues · Esc cancels",
             "--preview=" + preview_cmd("--preview-option", "{1}"),
             "--preview-window=right:55%:wrap",
-            "--bind=ctrl-a:select-all,ctrl-x:deselect-all",
+            "--bind=ctrl-a:select-all,ctrl-x:deselect-all,?:toggle-preview",
             f"--expect={EXPECT_BACK},{EXPECT_REPICK},{EXPECT_TOOLS}",
         ],
         make_option_input(program, catalogs, colors, staged),
@@ -1030,6 +1047,7 @@ def _collect_selections(
 
 
 def interactive(catalogs: dict, preselected_options: list[str] | None, apply: bool, reload: bool) -> int:
+    snapshot = snapshot_configs()
     staged: dict[str, dict] = {}
     while True:
         picked = _collect_selections(catalogs, preselected_options, staged)
@@ -1050,6 +1068,7 @@ def interactive(catalogs: dict, preselected_options: list[str] | None, apply: bo
             return 0
         if decision == "more":
             continue
+        check_no_drift(snapshot)
         sys.stdout.write(diff)
         return write_plan(plan, reload=reload)
 
@@ -1068,8 +1087,24 @@ def write_plan(plan: dict[str, tuple[str, str]], reload: bool = True) -> int:
     if not changed:
         print("no config files needed changes")
         return 0
+    # Stage every file in its target directory first, then replace atomically so
+    # a write failure cannot leave a mixture of old and new configs.
+    staged_files: list[tuple[Path, Path]] = []
+    try:
+        for relpath in changed:
+            dest = ROOT / relpath
+            with tempfile.NamedTemporaryFile(
+                "wb", dir=dest.parent, prefix=dest.name + ".", delete=False,
+            ) as handle:
+                handle.write(plan[relpath][1].encode("utf-8"))
+                staged_files.append((Path(handle.name), dest))
+        for tmp, dest in staged_files:
+            os.replace(tmp, dest)
+        staged_files.clear()
+    finally:
+        for tmp, _ in staged_files:
+            tmp.unlink(missing_ok=True)
     for relpath in changed:
-        (ROOT / relpath).write_bytes(plan[relpath][1].encode("utf-8"))
         print(f"updated {relpath}")
     if reload and ".tmux.conf" in changed:
         ok, message = reload_tmux()

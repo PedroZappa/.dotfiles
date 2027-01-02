@@ -8,19 +8,16 @@ preserve stub compatibility unless the tests are deliberately updated.
 
 ## Active
 
-None of the five planned items remain open; see Completed below and the
-smaller cleanups if further work is requested.
-
-## Smaller cleanups
-
-- Unify `?` toggle-preview binding across program, option, and value menus.
-- Derive `EXPECTED_SLOTS` from target metadata instead of a separate dict.
-- Add a pty-based real-fzf smoke test for `--expect` and `--multi` Tab toggling
-  (current coverage is stub-only).
-- Guard against config drift between menus and make `write_plan` atomic per
-  file so a write failure cannot leave mixed state.
+None. All planned items and smaller cleanups are completed; see Completed below.
 
 ## Completed
+
+### Smaller cleanups — 2027-01-02
+
+Unified `?` toggle-preview across program, option, and value menus; derived
+`EXPECTED_SLOTS` from `Target.expected_slots`; added a real-fzf pty smoke test
+for `--expect` and `--multi`; added a config-drift guard and atomic per-file
+writes in `write_plan`. Verified by `scripts/zd-ui/zd-ui.test.sh` and `make check`.
 
 ### 5. Composable multi-option CLI — 2027-01-02
 
