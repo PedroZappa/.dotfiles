@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# Sync the private agent-memory submodule with origin/main.
+# Sync the standalone private agent-memory repository with origin/main.
 # Runs on Linux and macOS; intended for a timer or manual invocation.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="$(cd "$SCRIPT_DIR/../.." && pwd)"
-MEM="$REPO/opencode/memory"
+MEM="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/agent-memory"
 
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
 
 if [[ ! -e "$MEM/.git" ]]; then
-  printf 'memory-sync: missing %s (run git submodule update --init opencode/memory)\n' "$MEM" >&2
+  printf 'memory-sync: missing %s (run scripts/setup.sh or clone PedroZappa/agent-memory.git)\n' "$MEM" >&2
   exit 1
 fi
 
@@ -48,7 +47,7 @@ for state in rebase-merge rebase-apply; do
   fi
 done
 
-# Submodule init leaves HEAD detached; commits there would never be pushed.
+# Detached HEAD commits would never be pushed.
 if ! git -C "$MEM" symbolic-ref -q HEAD >/dev/null; then
   if [[ -n "$(git -C "$MEM" status --porcelain --untracked-files=no)" ]]; then
     printf 'memory-sync: detached HEAD with local changes; run git -C "%s" checkout main\n' "$MEM" >&2

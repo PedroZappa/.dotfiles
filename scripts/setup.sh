@@ -59,6 +59,16 @@ for name in AGENTS.md opencode.json agents commands skills; do
 done
 link "$DOTFILES/scripts/opencode/project-usage.mjs" "$HOME/.local/bin/project-usage"
 
+# Standalone private agent-memory repository (not a submodule of .dotfiles).
+MEM="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/agent-memory"
+if [[ ! -e "$MEM/.git" ]] && \
+   git ls-remote --exit-code git@github.com:PedroZappa/agent-memory.git >/dev/null 2>&1; then
+  run git clone -q git@github.com:PedroZappa/agent-memory.git "$MEM"
+fi
+if [[ -d "$MEM/files" ]]; then
+  link "$MEM/files" "${XDG_DATA_HOME:-$HOME/.local/share}/opencode/files"
+fi
+
 # zsh cache for completion dump and history
 run mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
 
@@ -74,13 +84,13 @@ if [[ ! -e "$HOME/.gitconfig.local" && ! -L "$HOME/.gitconfig.local" ]]; then
 fi
 
 # Git pre-commit hooks: enforce secret hygiene on public commits and in the
-# private memory submodule.
+# standalone private memory repository.
 HOOK_PATH="$(git -C "$DOTFILES" rev-parse --absolute-git-dir)/hooks/pre-commit"
 run ln -sfn "$DOTFILES/scripts/opencode/pre-commit" "$HOOK_PATH"
 PRE_PUSH_PATH="$(git -C "$DOTFILES" rev-parse --absolute-git-dir)/hooks/pre-push"
 run ln -sfn "$DOTFILES/scripts/opencode/pre-push" "$PRE_PUSH_PATH"
-if [[ -e "$DOTFILES/opencode/memory/.git" ]]; then
-  MEM_HOOK_PATH="$(git -C "$DOTFILES/opencode/memory" rev-parse --absolute-git-dir)/hooks/pre-commit"
+if [[ -e "$MEM/.git" ]]; then
+  MEM_HOOK_PATH="$(git -C "$MEM" rev-parse --absolute-git-dir)/hooks/pre-commit"
   if (( DRY_RUN )); then
     printf '+ render %s\n' "$MEM_HOOK_PATH"
   else

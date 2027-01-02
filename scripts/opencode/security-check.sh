@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Enforce the public/private OpenCode split:
 # local credentials stay 0600 and machine-local, public dotfiles stay clean,
-# and personal memory stays in the private submodule.
+# and personal memory stays in a standalone private repository.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -66,14 +66,18 @@ else
   printf 'PASS no inline credentials in staged public content\n'
 fi
 
-# 4. Personal memory must remain a gitlink to the private repo.
+# 4. Personal memory must stay outside the public repo in its own private clone.
+MEM="$DATA_HOME/agent-memory"
 gitlink="$(git -C "$REPO" ls-files --stage opencode/memory)"
-if [[ "$gitlink" != 160000\ * ]]; then
-  fail "opencode/memory is not a submodule gitlink"
-elif ! grep -q 'url = git@github.com:PedroZappa/agent-memory.git' "$REPO/.gitmodules"; then
-  fail "opencode/memory does not point to the private repo"
+if [[ -n "$gitlink" ]]; then
+  fail "opencode/memory must not be a gitlink in the public repo"
+elif grep -q 'agent-memory\.git' "$REPO/.gitmodules"; then
+  fail "private agent-memory must not be registered in .gitmodules"
+elif [[ -e "$MEM/.git" ]] && \
+     [[ "$(git -C "$MEM" remote get-url origin 2>/dev/null)" != 'git@github.com:PedroZappa/agent-memory.git' ]]; then
+  fail "private memory checkout does not point to agent-memory.git"
 else
-  printf 'PASS personal memory is a private submodule\n'
+  printf 'PASS personal memory is a standalone private repo\n'
 fi
 
 if (( failures > 0 )); then

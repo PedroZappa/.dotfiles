@@ -86,7 +86,7 @@ subagents run their distinct named models. Specialist subagents invoked by
 
 ### Token efficiency
 
-- `reusable-kit` is an on-demand skill (`opencode/memory/skills/reusable-kit.md`
+- `reusable-kit` is an on-demand skill (`~/.local/share/opencode/agent-memory/skills/reusable-kit.md`
   symlinks to `files/memory/reusable-kit.md`) rather than an always-loaded
   instruction, saving ~1,100 words on every session start.
 - `compaction.background` is `false` so unused speculative summaries are not
@@ -115,17 +115,19 @@ for its deterministic regression tests.
 
 ## Memory
 
-Personal memory lives in the private `PedroZappa/agent-memory` repository,
-added as the `opencode/memory` submodule of `.dotfiles`. Only the submodule
-pointer is public; its contents are private.
+Personal memory lives in an independent private clone of
+`PedroZappa/agent-memory` at `~/.local/share/opencode/agent-memory`. Nothing
+from it is tracked in public `.dotfiles` — no gitlink, no submodule pointer.
 
-- `~/.local/share/opencode/files` symlinks to `opencode/memory/files/`, so
-  `experimental.home_memory: true` writes notes into the private submodule.
+- `~/.local/share/opencode/files` symlinks to
+  `~/.local/share/opencode/agent-memory/files`, so
+  `experimental.home_memory: true` writes notes into the private repo.
 - Personal personality preferences live in
-  `opencode/memory/files/memory/personality.md`, loaded into every session via
-  `instructions` in `opencode.json` (path only is public, content is private).
-- `opencode/memory/skills/` is added to the global `skills` search path so
-  shared skills load automatically on every machine.
+  `~/.local/share/opencode/agent-memory/files/memory/personality.md`, loaded
+  into every session via `instructions` in `opencode.json` (path only is
+  public, content is private).
+- `~/.local/share/opencode/agent-memory/skills/` is added to the global
+  `skills` search path so shared skills load automatically on every machine.
 - **This machine is the only maintenance writer.** `home_memory` runs its daily
   unattended consolidation here; other machines keep `experimental.home_memory`
   off and register a `files` reference to the synced directory instead, so they
@@ -137,40 +139,39 @@ pointer is public; its contents are private.
   No Syncthing, HA add-on, or `.git*` sync exclusion is needed.
 - `scripts/opencode/memory-audit.sh` (`make check-memory`) runs before every
   memory commit, using shared rules from `scripts/opencode/secret-rules.sh` and
-  a pre-commit hook inside the private submodule as defense in depth. It rejects
+  a pre-commit hook inside the private repo as defense in depth. It rejects
   staged secret-like filenames, blobs over 1 MiB, and inline credential patterns
   (including renamed files), printing only `file:line` locations — never the
   matched secret. A failure aborts the commit and push so the changes stay
   staged for inspection.
 - Agent-written skills from `home_memory` target `~/.config/opencode/skills`,
   currently symlinked to the public `~/.dotfiles/opencode/skills`. Repoint that
-  symlink to `opencode/memory/skills` and load the public skills via the `skills`
-  array if those skills must also stay private.
+  symlink to `~/.local/share/opencode/agent-memory/skills` and load the public
+  skills via the `skills` array if those skills must also stay private.
 
 Bootstrap on another machine (Linux or macOS):
 
-1. `git submodule update --init opencode/memory`
-2. `git -C opencode/memory checkout main` — submodule init leaves HEAD detached;
-   the sync script switches to `main` automatically when the tree is clean.
-3. Symlink `~/.local/share/opencode/files` to `opencode/memory/files` on Linux
-   with `scripts/arch/sym.sh`; on macOS use `scripts/setup.sh` and `ln -s`
-   manually (`sym.sh` requires bash 4, while macOS ships bash 3.2).
-4. On the consumer machine, keep `experimental.home_memory` off and add a
+1. Run `scripts/setup.sh`. When SSH access to `git@github.com:PedroZappa/agent-memory.git`
+   works, it clones the private repo to `~/.local/share/opencode/agent-memory`
+   and symlinks `~/.local/share/opencode/files` to its `files/` directory;
+   without access, public dotfiles still install cleanly.
+2. On the consumer machine, keep `experimental.home_memory` off and add a
    `references.files` entry pointing at `~/.local/share/opencode/files` in
-   `~/.config/opencode/opencode.json`. `setup.sh` and `sym.sh` both preserve an
-   existing local consumer `opencode.json` instead of replacing it.
-5. Run `scripts/setup.sh` to install the pre-commit hook and the periodic sync
-   timer (`systemctl --user` on Linux, `~/Library/LaunchAgents` on macOS).
+   `~/.config/opencode/opencode.json`. `setup.sh` preserves an existing local
+   consumer `opencode.json` instead of replacing it.
+3. `setup.sh` installs the memory pre-commit hook and the periodic sync timer
+   (`systemctl --user` on Linux, `~/Library/LaunchAgents` on macOS). The timer
+   keeps the private checkout on `main` and pushes to its own origin.
 
 ## Security split
 
 Public in `.dotfiles/opencode/`: `opencode.json` (models, policies, permissions,
-agent prompts, paths), `AGENTS.md`, `agents/`, `commands/`, `skills/`, and the
-`opencode/memory` submodule pointer. No credentials belong here; use
-`{env:VAR}` or `{file:~/.secrets/...}` in config if a key is ever needed.
+agent prompts, paths), `AGENTS.md`, `agents/`, `commands/`, and `skills/`. No
+credentials or memory pointers belong here; use `{env:VAR}` or
+`{file:~/.secrets/...}` in config if a key is ever needed.
 
-Private in `opencode/memory` (submodule): memory notes, personal personality,
-docs, scripts, and shared skills.
+Private in `~/.local/share/opencode/agent-memory` (standalone repo): memory
+notes, personal personality, docs, scripts, and shared skills.
 
 Local-only, never linked or committed: `~/.config/opencode/service.json`
 (contains the remote service password), `~/.local/share/opencode/auth.json`,
@@ -180,8 +181,8 @@ Local-only, never linked or committed: `~/.config/opencode/service.json`
 Enforced by `make check-secrets` (also part of `make check`) and a pre-commit
 hook installed by `scripts/setup.sh` via `scripts/opencode/pre-commit`: local
 secret filenames are gitignored, mode `0600` is checked, public `opencode/`
-files are scanned for inline credentials, and `opencode/memory` must remain a
-gitlink to the private repo.
+files are scanned for inline credentials, and private memory must remain
+outside `.dotfiles` (enforced by `scripts/opencode/memory-layout.sh`).
 
 ## Syncing
 
