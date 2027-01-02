@@ -3,7 +3,7 @@
 # Battery segment for the tmux status bar.
 # Prints "│ 󰁺..󰁹/󰂄 NN% " when a battery is detected, and prints nothing
 # at all when there isn't one, so the whole segment disappears
-# (e.g. on a desktop machine). Colors come from status-right-style.
+# (e.g. on a desktop machine). Colors come from status-style.
 
 # shellcheck source=../colors.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../colors.sh"

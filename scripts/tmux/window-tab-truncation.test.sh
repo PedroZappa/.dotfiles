@@ -105,6 +105,34 @@ try:
     check('right status section follows last tab cleanly with alerts and long active name',
           b'1:' in out and b'6:' in out and b'zedro' in out and YELLOW_BG in out,
           'status sections missing or clipped')
+
+    # Non-default status-right-style disables tmux's right-alignment padding and
+    # leaves the right section stranded after the last window tab.
+    style = sh('show-options', '-gv', 'status-right-style')
+    check('status-right-style stays default for right alignment', style == 'default', style)
+
+    # Replay a status-line redraw and confirm the last visible character of the
+    # right section reaches the terminal's right edge (186 columns), rather
+    # than ending early with invisible black padding after it.
+    status = ''
+    for m in re.finditer(r'\x1b\[H(.*?)\x1b\[\?12l', out.decode('utf8', 'replace'), re.S):
+        if 'zedro' in m.group(1):
+            status = m.group(1)
+    x = 0
+    last_visible = 0
+    for m in re.finditer(r'\x1b\[\??[0-9;]*[A-Za-z]|\x1b\([A-Za-z0-9]|.', status, re.S):
+        seq = m.group(0)
+        if seq == '\x1b[H':
+            x = 0
+        elif (c := re.fullmatch(r'\x1b\[([0-9]*)C', seq)):
+            x += int(c.group(1) or 1)
+        elif not seq.startswith('\x1b'):
+            x += 1
+            if seq.strip():
+                last_visible = x
+    check('right status section is flush with the right edge',
+          last_visible >= 185,
+          f'right section ends at column {last_visible}, expected >= 185')
 finally:
     os.kill(pid, signal.SIGKILL)
     os.waitpid(pid, 0)
