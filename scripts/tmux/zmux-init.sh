@@ -280,10 +280,6 @@ create_rc_session() {
         tmux send-keys -t RC:2 'll' C-m
     fi
     
-    # Create Btop window
-    tmux new-window -t RC:3 -n 'Btop'
-    tmux send-keys -t RC:3 'btop' C-m
-    
     # Create ztimer window when the project is available on this machine
     if [[ -n ${ZTIMER_PROJECT_PATH:-} && -d "$ZTIMER_PROJECT_PATH" ]]; then
         tmux new-window -t RC:5 -n 'ztimer' -c "$ZTIMER_PROJECT_PATH"
