@@ -177,15 +177,19 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
         ("tmux-panes", "flame-thick"),
     ]
     state = {rel: data.decode() for rel, data in originals.items()}
+    tmux_changes = 0
     for name, cid in cases:
         opt = ui.OPTION_BY_NAME[name]
         choice = ui.find_choice(opt, cid, cat)
+        before = (root / ".tmux.conf").read_bytes() if opt.relpath == ".tmux.conf" else None
         run("--set", name, cid)
         state[opt.relpath] = ui.render_option(state[opt.relpath], opt, ui.choice_values(choice, opt))
         assert (root / opt.relpath).read_text() == state[opt.relpath], (name, cid)
-    assert len(tmux_log.read_text().splitlines()) == len(cases)
+        if before is not None and (root / ".tmux.conf").read_bytes() != before:
+            tmux_changes += 1
+    assert len(tmux_log.read_text().splitlines()) == tmux_changes
     assert '#[bg=${zd_surface},fg=#{?@pane_alert,${zd_cyan_fmt},${zd_green_fmt}},bold]  #P:"' in (root / ".tmux.conf").read_text()
-    check("--set applies all 16 tmux options, pads flame panes, and sources tmux.conf", True)
+    check("--set applies all 16 tmux options, pads flame panes, and sources tmux.conf on change", True)
 
     # Switching from a decorative pair (flames) to rounded removes the extra pane pad.
     run("--set", "tmux-panes", "rounded")
@@ -196,7 +200,7 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
     before_tmux = (root / ".tmux.conf").read_bytes()
     run("--set", "tmux-panes", "rounded")
     assert (root / ".tmux.conf").read_bytes() == before_tmux
-    assert len(tmux_log.read_text().splitlines()) == len(cases) + 1
+    assert len(tmux_log.read_text().splitlines()) == tmux_changes + 1
     reset()
     run("--set", "yazi", "flame-thick", "--no-reload")
     assert "separator_open  = \"\"" in (root / "yazi/theme.toml").read_text()
