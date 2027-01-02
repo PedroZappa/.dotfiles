@@ -8,7 +8,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 pass() { printf 'PASS %s\n' "$*"; }
+skip() { printf 'SKIP %s\n' "$*"; }
 fail() { printf 'FAIL %s\n' "$*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
 
 # 1. Generated files must be in sync with the TOML palette.
 python3 scripts/colors/generate.py --check >/dev/null || fail 'generated color configs have drifted'
@@ -99,8 +101,9 @@ SHELL_CHECK="$(bash -c 'source scripts/colors.sh; printf "%s|%s|%s|%s" "$ZD_BG" 
 pass 'scripts/colors.sh exports palette hex and Dracula ANSI variables'
 
 # 5. Node ANSI helpers match the palette ANSI map.
-node --check scripts/opencode/wizard-colors.mjs || fail 'wizard-colors.mjs syntax error'
-FORCE_COLOR=1 NO_COLOR= node --input-type=module -e '
+if have node; then
+  node --check scripts/opencode/wizard-colors.mjs || fail 'wizard-colors.mjs syntax error'
+  FORCE_COLOR=1 NO_COLOR= node --input-type=module -e '
 import { red, green, yellow, blue, magenta, cyan } from "./scripts/opencode/wizard-colors.mjs";
 const expected = [
   [red("x"), "\u001b[38;2;255;85;85mx\u001b[0m"],
@@ -114,21 +117,30 @@ for (const [actual, want] of expected) {
   if (actual !== want) throw new Error(`${actual} != ${want}`);
 }
 ' || fail 'wizard-colors.mjs ANSI codes do not match the palette'
-pass 'OpenCode ANSI helpers match the palette ANSI map'
+  pass 'OpenCode ANSI helpers match the palette ANSI map'
+else
+  skip 'node unavailable; skipped OpenCode ANSI helper check'
+fi
 
 # 6. Neovim palette module loads and Dracula plugin has no raw hex colors.
-nvim --headless -u NONE -c 'lua local p = require("zedro.palette"); assert(p.base.bg == "#282A36" and p.accent.surface == "#000000" and p.ansi.blue == "#BD93F9")' -c 'qa!' \
-  >/dev/null 2>&1 || fail 'nvim/lua/zedro/palette.lua failed to load'
+if have nvim; then
+  nvim --headless -u NONE -c 'lua local p = require("zedro.palette"); assert(p.base.bg == "#282A36" and p.accent.surface == "#000000" and p.ansi.blue == "#BD93F9")' -c 'qa!' \
+    >/dev/null 2>&1 || fail 'nvim/lua/zedro/palette.lua failed to load'
+  pass 'Neovim loads generated palette'
+else
+  skip 'nvim unavailable; skipped Neovim palette load check'
+fi
 ! grep -qE '#[0-9a-fA-F]{6}' nvim/lua/zedro/plugins/ui/dracula.lua \
   || fail 'dracula.lua contains raw hex colors instead of palette tokens'
-pass 'Neovim loads generated palette with no raw hex in dracula.lua'
+pass 'dracula.lua uses palette tokens instead of raw hex'
 
 # 7. Zed theme is valid JSON.
 python3 -m json.tool zed/themes/dracula.json >/dev/null || fail 'zed/themes/dracula.json is invalid JSON'
 pass 'Zed theme JSON is valid'
 
 # 8. Kitty resolves the canonical ANSI 16 colors.
-KITTY_CONFIG_DIRECTORY="$ROOT/kitty" kitty +runpy '
+if have kitty; then
+  KITTY_CONFIG_DIRECTORY="$ROOT/kitty" kitty +runpy '
 import tomllib
 from kitty.config import load_config
 p = tomllib.loads(open("colors/zedro-dracula.toml").read())
@@ -144,16 +156,20 @@ assert o.foreground.as_hex.lower() == p["base"]["fg"].lstrip("#").lower()
 assert o.background.as_hex.lower() == p["accent"]["surface"].lstrip("#").lower()
 assert o.cursor.as_hex.lower() == p["accent"]["cursor"].lstrip("#").lower()
 ' >/dev/null 2>&1 || fail 'kitty config does not resolve to the palette'
-pass 'kitty resolves the canonical ANSI 16 colors and surfaces'
+  pass 'kitty resolves the canonical ANSI 16 colors and surfaces'
+else
+  skip 'kitty unavailable; skipped kitty resolution check'
+fi
 
 # 9. Ghostty resolves the canonical palette in an isolated config home.
-GHOSTTY_TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode/ghostty.XXXXXX")"
-trap 'rm -rf "$GHOSTTY_TMP"' EXIT
-mkdir -p "$GHOSTTY_TMP/ghostty"
-cp ghostty/config "$GHOSTTY_TMP/ghostty/config"
-XDG_CONFIG_HOME="$GHOSTTY_TMP" ghostty +show-config --no-pager > "$GHOSTTY_TMP/resolved" 2>&1 \
-  || fail 'ghostty failed to parse ghostty/config'
-python3 - "$GHOSTTY_TMP/resolved" <<'PY' || fail 'ghostty palette does not match the TOML'
+if have ghostty; then
+  GHOSTTY_TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode/ghostty.XXXXXX")"
+  trap 'rm -rf "${GHOSTTY_TMP:-}" "${TMUX_TMP:-}"' EXIT
+  mkdir -p "$GHOSTTY_TMP/ghostty"
+  cp ghostty/config "$GHOSTTY_TMP/ghostty/config"
+  XDG_CONFIG_HOME="$GHOSTTY_TMP" ghostty +show-config --no-pager > "$GHOSTTY_TMP/resolved" 2>&1 \
+    || fail 'ghostty failed to parse ghostty/config'
+  python3 - "$GHOSTTY_TMP/resolved" <<'PY' || fail 'ghostty palette does not match the TOML'
 import sys, tomllib
 from pathlib import Path
 p = tomllib.loads(Path('colors/zedro-dracula.toml').read_text())
@@ -165,7 +181,10 @@ for i, name in enumerate(["black","red","green","yellow","blue","magenta","cyan"
     assert want in text, f"missing {want}"
 assert f"cursor-color = {p['accent']['cursor'].lower()}" in text
 PY
-pass 'ghostty resolves the canonical ANSI 16 colors'
+  pass 'ghostty resolves the canonical ANSI 16 colors'
+else
+  skip 'ghostty unavailable; skipped ghostty resolution check'
+fi
 
 # 10. tmux uses generated global palette variables inside .tmux.conf itself.
 python3 - <<'PY' || fail '.tmux.conf contains hardcoded colors outside the generated block'
@@ -185,25 +204,37 @@ if bad:
     sys.exit(1)
 print('tmux.conf uses only generated palette variables')
 PY
-TMUX_TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode/tmux-colors.XXXXXX")"
-trap 'rm -rf "$GHOSTTY_TMP" "$TMUX_TMP"' EXIT
-TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk -f "$ROOT/.tmux.conf" new-session -d -s probe 'sleep 10' \
-  >/dev/null 2>&1 || fail 'tmux failed to load .tmux.conf'
-TMUX_STYLE="$(TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk show-options -g status-style)"
-TMUX_LEFT="$(TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk show-options -g status-left)"
-TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk kill-server >/dev/null 2>&1 || true
-[[ "$TMUX_STYLE" == *'bg=#000000,fg=#F8F8F2'* ]] || fail "tmux status-style mismatch: $TMUX_STYLE"
-[[ "$TMUX_LEFT" != *'${zd_'* ]] || fail "tmux status-left has unexpanded variables: $TMUX_LEFT"
-pass 'tmux loads .tmux.conf with expanded global palette variables'
+if have tmux; then
+  TMUX_TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode/tmux-colors.XXXXXX")"
+  trap 'rm -rf "${GHOSTTY_TMP:-}" "${TMUX_TMP:-}"' EXIT
+  TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk -f "$ROOT/.tmux.conf" new-session -d -s probe 'sleep 10' \
+    >/dev/null 2>&1 || fail 'tmux failed to load .tmux.conf'
+  TMUX_STYLE="$(TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk show-options -g status-style)"
+  TMUX_LEFT="$(TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk show-options -g status-left)"
+  TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk kill-server >/dev/null 2>&1 || true
+  [[ "$TMUX_STYLE" == *'bg=#000000,fg=#F8F8F2'* ]] || fail "tmux status-style mismatch: $TMUX_STYLE"
+  [[ "$TMUX_LEFT" != *'${zd_'* ]] || fail "tmux status-left has unexpanded variables: $TMUX_LEFT"
+  pass 'tmux loads .tmux.conf with expanded global palette variables'
+else
+  skip 'tmux unavailable; skipped tmux load check'
+fi
 
 # 11. Starship parses its Dracula hex styles.
-TERM=xterm-256color STARSHIP_CONFIG="$ROOT/starship.toml" starship print-config >/dev/null \
-  || fail 'starship.toml is invalid'
-pass 'starship.toml parses with palette hex styles'
+if have starship; then
+  TERM=xterm-256color STARSHIP_CONFIG="$ROOT/starship.toml" starship print-config >/dev/null \
+    || fail 'starship.toml is invalid'
+  pass 'starship.toml parses with palette hex styles'
+else
+  skip 'starship unavailable; skipped starship parse check'
+fi
 
 # 12. fzf parses the generated Zedro palette and both installers link it.
-FZF_DEFAULT_OPTS_FILE="$ROOT/fzf/fzf.conf" fzf --filter=zedro <<< $'zedro\ndracula' \
-  >/dev/null 2>&1 || fail 'fzf rejected fzf/fzf.conf'
+if have fzf; then
+  FZF_DEFAULT_OPTS_FILE="$ROOT/fzf/fzf.conf" fzf --filter=zedro <<< $'zedro\ndracula' \
+    >/dev/null 2>&1 || fail 'fzf rejected fzf/fzf.conf'
+else
+  skip 'fzf unavailable; skipped fzf parse check'
+fi
 python3 - <<'PY' || fail 'fzf/fzf.conf does not use Zedro accents'
 from pathlib import Path
 line = next(l for l in Path('fzf/fzf.conf').read_text().splitlines() if l.startswith('--color='))
@@ -266,7 +297,7 @@ assert resolved['hyprland_active_border'] == 'green purple 45deg'
 print('Omarchy resolves the Zedro semantic and ANSI 16 palette')
 PY
 else
-  pass 'omarchy-theme-color unavailable; skipped Omarchy palette resolution check'
+  skip 'omarchy-theme-color unavailable; skipped Omarchy palette resolution check'
 fi
 grep -q 'link "\$DOTFILES/omarchy/zedro-dracula" "\${XDG_CONFIG_HOME:-\$HOME/.config}/omarchy/themes/zedro-dracula"' scripts/setup.sh \
   || fail 'scripts/setup.sh does not link the Omarchy Zedro theme'

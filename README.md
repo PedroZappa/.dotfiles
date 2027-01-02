@@ -175,8 +175,9 @@ palette. Hand-synced configs (`starship.toml`, `kitty/kitty.conf`,
 `weechat`, `mc`, `bat`, `spotify-player`) inherit from the ANSI 16 map.
 `scripts/colors/colors.test.sh` (part of `make check`) checks generated drift,
 rejects off-palette hex literals in active configs, verifies that both override
-layers fail closed, and loads the palette in Neovim, kitty, ghostty, hypr, tmux,
-starship, fzf, and `omarchy-theme-color`.
+layers fail closed, and loads the palette in Neovim, kitty, ghostty, tmux,
+starship, fzf, and `omarchy-theme-color` when those tools are available (skipping
+host-specific checks otherwise, so `make check` runs on macOS).
 
 ## Shell (zsh)
 
