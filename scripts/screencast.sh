@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # start|stop screencast
 
 set -o errexit
@@ -6,35 +6,30 @@ set -o pipefail
 
 PIDFILE="${HOME}/.screencast.pid"
 OUTFILE="/tmp/out.avi"
-FINALFILE="${HOME}/Videos/ScreenCasts/screencast--$(date +'%Y-%m-%d--%H-%M-%S').avi"
 
-# check if this script is already running
-if [ -s $PIDFILE ] && [ -d "/proc/$(cat $PIDFILE)" ]; then
+pid="$(cat "$PIDFILE" 2>/dev/null || true)"
+if [[ -n "$pid" && -r "/proc/$pid/comm" && "$(cat "/proc/$pid/comm")" == ffmpeg ]] &&
+   tr '\0' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "$OUTFILE"; then
 
-    # send SIG_TERM to screen recorder
-    kill $(cat $PIDFILE)
+  kill "$pid"
+  for _ in $(seq 1 50); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  rm -f "$PIDFILE"
 
-    # clear the pidfile
-    rm $PIDFILE
-
-    # move the screencast into the user's video directory
-    mv $OUTFILE $FINALFILE
+  FINALFILE="${HOME}/Videos/ScreenCasts/screencast--$(date +'%Y-%m-%d--%H-%M-%S').avi"
+  mkdir -p "$(dirname "$FINALFILE")"
+  mv -- "$OUTFILE" "$FINALFILE"
 else
-    # screen resolution
-    SCREENRES=$(xrandr -q --current | grep '*' | awk '{print$1}')
+  rm -f "$PIDFILE"
+  SCREENRES="$(xrandr -q --current | grep '*' | head -n1 | awk '{print $1}')"
+  echo $$ > "$PIDFILE"
 
-    # write to the pidfile
-    echo $$ > $PIDFILE &&
-
-    # let the recording process take over this pid
-    exec ffmpeg \
-      -f pulse \
-      -i default \
-      -ac 2 \
-      -acodec vorbis \
-      -f x11grab \
-      -r 25 \
-      -s ${SCREENRES} \
-      -i :0.0 \
-      -vcodec libx264 ${OUTFILE}
+  # exec replaces this PID with ffmpeg; audio options belong to the output.
+  exec ffmpeg -y \
+    -f pulse -i default \
+    -f x11grab -r 25 -s "$SCREENRES" -i :0.0 \
+    -c:v libx264 -c:a libvorbis -ac 2 \
+    "$OUTFILE"
 fi

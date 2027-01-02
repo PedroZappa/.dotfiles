@@ -43,7 +43,9 @@ BAND_NAMES = ("sub", "bass", "low_mid", "mid_high", "treble")
 def run_tool(argv: list[str]) -> bytes:
     """Run an external tool, raising a descriptive error on failure."""
     try:
-        result = subprocess.run(argv, capture_output=True, check=False)
+        result = subprocess.run(argv, capture_output=True, check=False, timeout=120)
+    except subprocess.TimeoutExpired as exc:
+        raise AudioInspectError(f"{argv[0]} timed out after 120s") from exc
     except OSError as exc:
         raise AudioInspectError(f"cannot execute {argv[0]}: {exc}") from exc
     if result.returncode != 0:
@@ -78,18 +80,32 @@ def probe(path: Path) -> dict[str, Any]:
         raise AudioInspectError(f"no audio stream found in {path}")
     stream = streams[0]
     fmt = info.get("format", {})
-    duration = float(fmt.get("duration") or stream.get("duration") or 0.0)
+    try:
+        duration = float(fmt.get("duration") or stream.get("duration") or 0.0)
+        sample_rate = int(stream.get("sample_rate") or 0)
+        channels = int(stream.get("channels") or 0)
+        bit_rate = int(fmt["bit_rate"]) if fmt.get("bit_rate") else None
+    except (TypeError, ValueError) as exc:
+        raise AudioInspectError(f"invalid stream metadata from ffprobe: {exc}") from exc
+    if sample_rate <= 0 or channels <= 0:
+        raise AudioInspectError(f"invalid sample rate or channel count in {path}")
     return {
         "codec": stream.get("codec_name"),
-        "sample_rate": int(stream.get("sample_rate") or 0),
-        "channels": int(stream.get("channels") or 0),
+        "sample_rate": sample_rate,
+        "channels": channels,
         "duration_seconds": round(duration, 3),
-        "bit_rate": int(fmt["bit_rate"]) if fmt.get("bit_rate") else None,
+        "bit_rate": bit_rate,
     }
 
 
-def decode_pcm(path: Path, sample_rate: int, max_seconds: float) -> np.ndarray:
-    """Decode to mono float64 PCM normalized to [-1, 1], capped at max_seconds."""
+def decode_pcm(
+    path: Path, sample_rate: int, max_seconds: float, channels: int
+) -> np.ndarray:
+    """Decode to stereo float64 PCM (shape Nx2), capped at max_seconds.
+
+    Float32 preserves quiet signal that s16le quantization destroys. Mono is
+    duplicated to both channels at unity gain (no -3 dB ffmpeg upmix).
+    """
     raw = run_tool(
         [
             "ffmpeg",
@@ -99,19 +115,19 @@ def decode_pcm(path: Path, sample_rate: int, max_seconds: float) -> np.ndarray:
             str(path),
             "-t",
             str(max_seconds),
-            "-ac",
-            "1",
             "-ar",
             str(sample_rate),
             "-f",
-            "s16le",
+            "f32le",
             "-",
         ]
     )
-    pcm = np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
+    pcm = np.frombuffer(raw, dtype="<f4").astype(np.float64).reshape(-1, channels)
     if pcm.size == 0:
         raise AudioInspectError(f"decoded audio is empty: {path}")
-    return pcm
+    if channels == 1:
+        return np.repeat(pcm, 2, axis=1)
+    return pcm[:, :2]
 
 
 def dbfs(value: float) -> float:
@@ -145,8 +161,13 @@ def estimate_tempo(spectra: np.ndarray, hop: int, sample_rate: int) -> tuple[flo
     flux = flux - flux.mean()
     if np.dot(flux, flux) <= 0:
         return None, 0.0
+    # Stationary signals (silence, noise, steady tones) have no onset structure.
+    if float(np.max(flux)) / (float(np.std(flux)) + 1e-9) < 3.0:
+        return None, 0.0
 
     corr = np.fft.irfft(np.abs(np.fft.rfft(flux)) ** 2, n=2 * flux.size)[: flux.size]
+    if corr[0] <= 0:
+        return None, 0.0
     fps = sample_rate / hop
     lo = max(2, int(round(fps * 60.0 / 180.0)))
     hi = min(flux.size - 1, int(round(fps * 60.0 / 60.0)))
@@ -154,8 +175,9 @@ def estimate_tempo(spectra: np.ndarray, hop: int, sample_rate: int) -> tuple[flo
         return None, 0.0
     window = corr[lo : hi + 1]
     best_lag = lo + int(np.argmax(window))
-    baseline = float(np.mean(np.abs(corr[lo : hi + 1]))) + 1e-9
-    confidence = round(float(corr[best_lag]) / baseline, 2)
+    confidence = round(float(corr[best_lag]) / float(corr[0]), 2)
+    if confidence < 0.1:
+        return None, confidence
     return round(60.0 * fps / best_lag, 1), confidence
 
 
@@ -256,23 +278,30 @@ def spectral_stats(spectra: np.ndarray, freqs: np.ndarray) -> dict[str, Any]:
 
 
 def analyse(pcm: np.ndarray, sample_rate: int) -> dict[str, Any]:
-    """Compute acoustic features from mono PCM."""
+    """Compute acoustic features from stereo float PCM (shape Nx2)."""
     frame = 2048
     hop = 1024
-    spectra = stft(pcm, sample_rate, frame=frame, hop=hop)
+    left, right = pcm[:, 0], pcm[:, 1]
+    mono = (left + right) / 2.0  # coherent L+R downmix; phase issues are reported separately
+    # Mean channel spectra avoid phase cancellation in out-of-phase stereo.
+    spectra = 0.5 * (stft(left, sample_rate, frame=frame, hop=hop) +
+                     stft(right, sample_rate, frame=frame, hop=hop))
     freqs = np.fft.rfftfreq(frame, 1.0 / sample_rate)
     rms = math.sqrt(float(np.mean(pcm**2)))
     peak = float(np.max(np.abs(pcm)))
+    l_rms = math.sqrt(float(np.mean(left**2)))
+    r_rms = math.sqrt(float(np.mean(right**2)))
+    corr = float(np.corrcoef(left, right)[0, 1]) if l_rms > 0 and r_rms > 0 else 0.0
+    if not math.isfinite(corr):
+        corr = 0.0
     bpm, tempo_conf = estimate_tempo(spectra, hop, sample_rate)
     key, key_conf = estimate_key(spectra, sample_rate, frame=frame)
 
     segments = 16
-    envelope = []
-    for i in range(segments):
-        chunk = np.array_split(pcm, segments)[i]
-        envelope.append(dbfs(math.sqrt(float(np.mean(chunk**2)))))
+    chunks = np.array_split(pcm, segments, axis=0)
+    envelope = [dbfs(math.sqrt(float(np.mean(chunk**2)))) for chunk in chunks]
 
-    zcr = float(np.mean(np.abs(np.diff(np.signbit(pcm)))))
+    zcr = float(np.mean(np.abs(np.diff(np.signbit(mono)))))
     stats = spectral_stats(spectra, freqs)
     stats.update(
         {
@@ -280,13 +309,15 @@ def analyse(pcm: np.ndarray, sample_rate: int) -> dict[str, Any]:
             "peak_dbfs": dbfs(peak),
             "crest_factor_db": round(dbfs(peak) - dbfs(rms), 2),
             "dc_offset": round(float(np.mean(pcm)), 6),
-            "clipped_fraction": round(float(np.mean(np.abs(pcm) >= 0.999)), 6),
+            "clipped_fraction": round(float(np.mean(np.abs(pcm) >= 1.0)), 6),
             "zero_crossing_rate": round(zcr, 4),
+            "channel_rms_dbfs": [dbfs(l_rms), dbfs(r_rms)],
+            "stereo_correlation": round(corr, 4),
             "tempo_bpm": bpm,
             "tempo_confidence": tempo_conf,
             "key_estimate": key,
             "key_confidence": key_conf,
-            "pitch_median_hz": estimate_pitch_hz(pcm, sample_rate),
+            "pitch_median_hz": estimate_pitch_hz(mono, sample_rate),
             "rms_envelope_db": envelope,
         }
     )
@@ -305,13 +336,17 @@ def render_spectrogram(pcm: np.ndarray, sample_rate: int, out_path: Path, label:
 
     frame = 2048
     hop = 1024
-    spectra = stft(pcm, sample_rate, frame=frame, hop=hop)
+    window = np.hanning(frame).astype(np.float64)
+    left, right = pcm[:, 0], pcm[:, 1]
+    spectra = 0.5 * (stft(left, sample_rate, frame=frame, hop=hop) +
+                     stft(right, sample_rate, frame=frame, hop=hop))
     freqs = np.fft.rfftfreq(frame, 1.0 / sample_rate)
     times = (np.arange(spectra.shape[0]) * hop + frame / 2) / sample_rate
-    db = 10.0 * np.log10(np.maximum(spectra.T, 1e-6))
+    # Magnitude dBFS normalized by coherent window gain (20*log10, not 10*log10).
+    db = 20.0 * np.log10(np.maximum(spectra.T / window.sum(), 1e-6))
 
     fig, ax = plt.subplots(figsize=(11, 5), dpi=120)
-    ax.pcolormesh(times, freqs, db, shading="auto", cmap="magma", vmin=-60, vmax=20)
+    ax.pcolormesh(times, freqs, db, shading="auto", cmap="magma", vmin=-60, vmax=0)
     ax.set_yscale("symlog", linthresh=100)
     ax.set_yticks([60, 250, 1000, 4000, 10000])
     ax.set_yticklabels(["60", "250", "1k", "4k", "10k"])
@@ -342,7 +377,8 @@ def format_text(report: dict[str, Any]) -> str:
         f"key {a['key_estimate']} (conf {a['key_confidence']}) | "
         f"pitch {a['pitch_median_hz']} Hz",
         f"centroid {a['centroid_hz']} Hz | rolloff85 {a['rolloff_85_hz']} Hz | "
-        f"flatness {a['flatness']} | ZCR {a['zero_crossing_rate']}",
+        f"flatness {a['flatness']} | stereo corr {a['stereo_correlation']} | "
+        f"ZCR {a['zero_crossing_rate']}",
         "bands " + " ".join(f"{k}={v}" for k, v in a["band_energy_ratio"].items()),
     ]
     if report.get("plot"):
@@ -373,14 +409,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.max_seconds <= 0:
         parser.error("--max-seconds must be positive")
-    if args.sample_rate < 2000:
-        parser.error("--sample-rate must be at least 2000")
+    if args.sample_rate < 2000 or args.sample_rate > 192000:
+        parser.error("--sample-rate must be between 2000 and 192000")
 
     try:
         if not args.audio_file.is_file():
             raise AudioInspectError(f"audio file not found: {args.audio_file}")
         fmt = probe(args.audio_file)
-        pcm = decode_pcm(args.audio_file, args.sample_rate, args.max_seconds)
+        pcm = decode_pcm(args.audio_file, args.sample_rate, args.max_seconds, fmt["channels"])
         warnings: list[str] = []
         if fmt["duration_seconds"] > args.max_seconds:
             warnings.append(f"analysed first {args.max_seconds}s of {fmt['duration_seconds']}s")
