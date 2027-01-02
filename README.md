@@ -376,13 +376,14 @@ dconf dump /org/gnome/shell/extensions/ > ~/.dotfiles/gnome-shell-extension.ini
   Every glyph option also offers a `none` choice that removes the glyph while
   keeping its spacing (e.g. the tmux window separator).
   The interactive picker supports multiple programs and options per run; press
-  `Ctrl-B` to step back one menu (value → options → programs) without losing
-  selections already made, `Ctrl-G` to jump straight to the program menu,
-  `Ctrl-R` in the option menu to re-pick staged values, and `Esc` to cancel the
-  whole run atomically. Unchanged menus and already-staged values are skipped;
-  a final `review>` menu previews the combined diff with `apply / more / cancel`
-  so more settings can be added without navigating back, and previews reflect
-  in-run staged choices. Run `--controls` for the full key and CLI reference. See
+  `Ctrl-B` to step back one menu (value → options → programs), `Ctrl-G` to jump
+  straight to the program menu, `Ctrl-R` in the option menu to re-pick staged
+  values, `Ctrl-X` in the option menu to clear a program's staged options, and
+  `Esc` to cancel the whole run atomically. Revisiting an option menu adds to
+  staged options instead of replacing them, unchanged menus and staged values
+  are skipped, and a final `review>` menu previews the combined diff with
+  `apply / more / cancel`; previews reflect in-run staged choices. Run
+  `--controls` for the full key and CLI reference. See
   [docs/ZD_UI_ROADMAP.md](docs/ZD_UI_ROADMAP.md) for planned improvements.
   Supports `--controls`, `--list`, `--current`, `--check`, `--preview-*`,
   repeatable `--diff OPTION=CHOICE` / `--set OPTION=CHOICE` (legacy

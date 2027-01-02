@@ -195,6 +195,9 @@ Interactive workflow
   4. review>  inspect the combined diff, then apply, add more, or cancel
      (tmux.conf auto-sources on apply when tmux changed)
 
+  Revisiting options> (via Ctrl-B or review "more") adds to the staged
+  settings; press Ctrl-X there to clear that program's staged options.
+
 Review menu
   apply    write the combined diff (default)
   more     return to program selection with staged choices kept
@@ -208,6 +211,7 @@ Interactive keys (fzf)
   Ctrl-B           back one menu (value -> options -> programs)
   Ctrl-G           jump straight to the program menu from any menu
   Ctrl-R           in options> re-pick staged values for selected options
+  Ctrl-X           in options> clear staged options for this program
   Ctrl-D / Ctrl-U  page down / up in the value preview
   ?                toggle the preview pane
 
@@ -248,10 +252,14 @@ BACK = object()
 TOOLS = object()
 """Returned by a picker when the user presses Ctrl-G to jump to the program menu."""
 
+CLEAR = object()
+"""Returned by the option picker when the user presses Ctrl-X to clear staged options."""
+
 EXPECT_BACK = "ctrl-b"
 EXPECT_REPICK = "ctrl-r"
 EXPECT_TOOLS = "ctrl-g"
-EXPECT_KEYS = (EXPECT_BACK, EXPECT_REPICK, EXPECT_TOOLS)
+EXPECT_CLEAR = "ctrl-x"
+EXPECT_KEYS = (EXPECT_BACK, EXPECT_REPICK, EXPECT_TOOLS, EXPECT_CLEAR)
 
 
 @dataclass(frozen=True)
@@ -824,11 +832,11 @@ def pick_options(program: str, catalogs: dict, staged: dict | None = None) -> li
         [
             "--multi", "--ansi", "--reverse", "--height=~70%",
             "--delimiter=\t", "--with-nth=2,3", "--prompt=options> ",
-            f"--header=Step 2 ({program}): choose options · Tab toggles · Ctrl-A all · Ctrl-R re-pick · Ctrl-B back · Ctrl-G tools · Enter continues · Esc cancels",
+            f"--header=Step 2 ({program}): choose options · Tab toggles · Ctrl-A all · Ctrl-X clear · Ctrl-R re-pick · Ctrl-B back · Ctrl-G tools · Enter continues · Esc cancels",
             "--preview=" + preview_cmd("--preview-option", "{1}"),
             "--preview-window=right:55%:wrap",
             "--bind=ctrl-a:select-all,ctrl-x:deselect-all,?:toggle-preview",
-            f"--expect={EXPECT_BACK},{EXPECT_REPICK},{EXPECT_TOOLS}",
+            f"--expect={EXPECT_BACK},{EXPECT_REPICK},{EXPECT_TOOLS},{EXPECT_CLEAR}",
         ],
         make_option_input(program, catalogs, colors, staged),
         staged=staged,
@@ -845,6 +853,8 @@ def pick_options(program: str, catalogs: dict, staged: dict | None = None) -> li
         return Repick(names)
     if key == EXPECT_TOOLS:
         return TOOLS
+    if key == EXPECT_CLEAR:
+        return CLEAR
     return list(names)
 
 
@@ -951,6 +961,8 @@ def _collect_selections(
 
     programs: list[str] = []
     selected_options: dict[str, list[str]] = {}
+    for name in staged:
+        selected_options.setdefault(OPTION_BY_NAME[name].program, []).append(name)
     dirty_programs: set[str] = set()
     dirty_values: list[str] = []
     completed_in_round = 0
@@ -974,7 +986,7 @@ def _collect_selections(
                 if OPTION_BY_NAME[name].program in new_programs
             ]
             for program in new_programs - old_programs:
-                selected_options[program] = []
+                selected_options.setdefault(program, [])
                 dirty_programs.add(program)
             dirty_programs.intersection_update(new_programs)
             continue
@@ -988,6 +1000,16 @@ def _collect_selections(
                 continue
             if chosen is None:
                 return None
+            if chosen is CLEAR:
+                for name in selected_options.get(program, []):
+                    staged.pop(name, None)
+                selected_options[program] = []
+                dirty_values = [
+                    name for name in dirty_values
+                    if OPTION_BY_NAME[name].program != program
+                ]
+                dirty_programs.add(program)
+                continue
             if isinstance(chosen, Repick):
                 program_options = [o.name for o in OPTIONS if o.program == program]
                 names = chosen.names if chosen.names else tuple(selected_options.get(program) or program_options)
@@ -1004,14 +1026,13 @@ def _collect_selections(
                 ]
                 dirty_values = repicked + dirty_values
                 continue
+            # Revisiting an option menu adds to existing selections: fzf cannot
+            # pre-check previously staged rows, so replacing would silently drop
+            # them. Ctrl-X provides an explicit clear.
+            program_options = [o.name for o in OPTIONS if o.program == program]
             old = selected_options.get(program, [])
-            new = list(chosen)
+            new = [name for name in program_options if name in chosen or name in old]
             selected_options[program] = new
-            removed = set(old) - set(new)
-            for name in removed:
-                staged.pop(name, None)
-            active_names = {n for p in programs for n in selected_options.get(p, [])}
-            dirty_values = [name for name in dirty_values if name not in removed and name in active_names]
             dirty_values.extend(
                 name for name in new
                 if name not in old and name not in dirty_values and name not in staged
