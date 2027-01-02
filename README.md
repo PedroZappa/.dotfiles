@@ -363,8 +363,13 @@ dconf dump /org/gnome/shell/extensions/ > ~/.dotfiles/gnome-shell-extension.ini
   `scripts/zd-ui/{pairs,glyphs,choices}.json` (Nerd Font 3.5.1 names).
   Every glyph option also offers a `none` choice that removes the glyph while
   keeping its spacing (e.g. the tmux window separator).
+  The interactive picker supports multiple programs and options per run; press
+  `Ctrl-B` to step back one menu (value → options → programs) without losing
+  selections already made, so several settings can be staged into one combined
+  diff before applying. `Esc` cancels the whole run atomically.
   Supports `--list`, `--current`, `--check`, `--preview-*`, `--diff OPTION
-  CHOICE`, `--set OPTION CHOICE`, and `--no-apply`.
+  CHOICE`, `--set OPTION CHOICE`, `--option OPTION`, `--no-apply`, and
+  `--no-reload`.
 - `make wizard` runs the opt-in vault workflow wizard (see above).
 
 | Area | Scripts |

@@ -45,6 +45,10 @@ none_choices = [g for g in glyphs if g["name"] == "none"]
 check("every glyph group has a no-glyph choice", {g["group"] for g in none_choices} == glyph_groups
       and all(g["code"] == "" and g["char"] == "" for g in none_choices))
 check("all 18 options defined with unique names", len(ui.OPTIONS) == 18 and len(ui.OPTION_BY_NAME) == 18)
+assert ui.parse_expect("ctrl-b\nflame-thick\n") == ("ctrl-b", ["flame-thick"])
+assert ui.parse_expect("\nflame-thick\n") == ("", ["flame-thick"])
+assert ui.parse_expect("tmux-windows\n") == ("", ["tmux-windows"])
+check("parse_expect handles fzf --expect sentinel and stub output", True)
 check("window tabs grouped and pane pad slot present", (
     ui.EXPECTED_SLOTS["tmux-windows"] == 4
     and ui.EXPECTED_SLOTS["tmux-panes"] == 3
@@ -310,4 +314,53 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
     assert all((root / rel).read_bytes() == data for rel, data in originals.items())
     assert tmux_log.read_text() == ""
     check("cancelling a later choice picker leaves all files untouched", True)
+
+    # Ctrl-B from the value menu returns to the option menu and keeps staged picks.
+    reset()
+    proc = run(
+        FZF_OUT_1="tmux\n",
+        FZF_OUT_2="tmux-windows\ntmux-status-position\n",
+        FZF_OUT_3="ctrl-b\nflame-thick\n",
+        FZF_OUT_4="tmux-windows\ntmux-status-position\n",
+        FZF_OUT_5="\nflame-thick\n",
+        FZF_OUT_6="\nbottom\n",
+    )
+    a3, a4 = (Path(f"{arglog}.{i}").read_text() for i in (3, 4))
+    assert "--expect=ctrl-b" in a3 and "--expect=ctrl-b" in a4
+    assert "Ctrl-B back" in a3 and "Ctrl-B back" in a4
+    assert "✓" in Path(f"{capture}.4").read_text(), "staged option not marked in option menu"
+    assert "●" in Path(f"{capture}.5").read_text(), "staged choice not marked in value menu"
+    text = (root / ".tmux.conf").read_text()
+    assert "set -g status-position bottom" in text
+    assert all(g == "" if r == "open" else g == ""
+               for _, _, g, r in ui.slots_in_text(text, ui.OPTION_BY_NAME["tmux-windows"]))
+    assert "--- a/.tmux.conf" in proc.stdout and "reloaded tmux" in proc.stdout
+    check("Ctrl-B from value returns to options and applies multiple settings", True)
+
+    # Ctrl-B from the option menu returns to the program/tool menu.
+    reset()
+    proc = run(
+        "--no-apply",
+        FZF_OUT_1="tmux\n",
+        FZF_OUT_2="ctrl-b\n",
+        FZF_OUT_3="yazi\n",
+        FZF_OUT_4="pixels-big\n",
+    )
+    assert "--preview-program {1}" in Path(f"{arglog}.3").read_text()
+    assert "--preview-choice yazi {1}" in Path(f"{arglog}.4").read_text()
+    assert "separator_open" in proc.stdout
+    check("Ctrl-B from options returns to program menu and switches tools", True)
+
+    # Ctrl-B on a single-option tool skips its option menu and goes to programs.
+    reset()
+    run(
+        "--no-apply",
+        FZF_OUT_1="yazi\n",
+        FZF_OUT_2="ctrl-b\npixels-big\n",
+        FZF_OUT_3="nvim\n",
+        FZF_OUT_4="rounded\n",
+    )
+    assert "--preview-program {1}" in Path(f"{arglog}.3").read_text()
+    assert "--preview-choice nvim {1}" in Path(f"{arglog}.4").read_text()
+    check("Ctrl-B from a single-option value goes straight to program menu", True)
 PY
