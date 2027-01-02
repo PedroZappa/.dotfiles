@@ -5,7 +5,10 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SOCKET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/tmux-job-done.XXXXXX")"
+# isolated server path stays short even when TMPDIR is deep (e.g. CI/pty).
+TEST_TMP="/tmp"
+[[ -w "$TEST_TMP" ]] || TEST_TMP="${TMPDIR:-/tmp}"
+SOCKET_DIR="$(mktemp -d "$TEST_TMP/opjobdone.XXXXXX")"
 ZDOT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/zdot-job-done.XXXXXX")"
 
 cleanup() {
@@ -44,7 +47,12 @@ GREEN = palette['base']['green']
 RED = palette['base']['red']
 def bg_sgr(color):
     r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
-    return f'\x1b[48;2;{r};{g};{b}m'.encode()
+    variants = [f'\x1b[48;2;{r};{g};{b}m'.encode()]
+    # 256-color clients emit the nearest xterm cube entry instead of RGB escapes.
+    levels = (0, 95, 135, 175, 215, 255)
+    cube = [min(range(6), key=lambda i: abs(levels[i] - c)) for c in (r, g, b)]
+    variants.append(f'\x1b[48;5;{16 + 36 * cube[0] + 6 * cube[1] + cube[2]}m'.encode())
+    return variants
 GREEN_BG = bg_sgr(GREEN)
 RED_BG = bg_sgr(RED)
 env = dict(os.environ, TMUX_TMPDIR=sock, TERM='xterm-256color')
@@ -109,7 +117,7 @@ try:
     time.sleep(0.1)
     before = drain()
     check('success marks @job_done=green', job_done(2) == GREEN, f'@job_done={job_done(2)}')
-    check('success tab renders green', GREEN_BG in before, 'no green bg in status line')
+    check('success tab renders green', any(v in before for v in GREEN_BG), 'no green bg in status line')
     check('success tab shows success glyph', OK_GLYPH in before, 'no success glyph in status line')
 
     # Selecting the window clears the marker and restores normal color.
@@ -119,7 +127,7 @@ try:
     after = drain()
     check('selecting window clears @job_done', job_done(2) == '', f'@job_done={job_done(2)}')
     check('selected tab restores normal color',
-          OK_GLYPH not in after and FAIL_GLYPH not in after and RED_BG not in after,
+          OK_GLYPH not in after and FAIL_GLYPH not in after and not any(v in after for v in RED_BG),
           'alert marker or red bg still in status line')
 
     # Failed long command in an inactive window marks it red with ✗.
@@ -130,7 +138,7 @@ try:
     time.sleep(0.1)
     failed = drain()
     check('failure marks @job_done=red', job_done(2) == RED, f'@job_done={job_done(2)}')
-    check('failure tab renders red', RED_BG in failed, 'no red bg in status line')
+    check('failure tab renders red', any(v in failed for v in RED_BG), 'no red bg in status line')
     check('failure tab shows failure glyph', FAIL_GLYPH in failed, 'no failure glyph in status line')
 
     sh('select-window', '-t', 'test:2')

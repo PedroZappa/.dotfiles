@@ -205,7 +205,10 @@ if bad:
 print('tmux.conf uses only generated palette variables')
 PY
 if have tmux; then
-  TMUX_TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode/tmux-colors.XXXXXX")"
+  # isolated server path stays short even when TMPDIR is deep (e.g. CI/pty).
+  TMUX_TEST_TMP="/tmp"
+  [[ -w "$TMUX_TEST_TMP" ]] || TMUX_TEST_TMP="${TMPDIR:-/tmp}"
+  TMUX_TMP="$(mktemp -d "$TMUX_TEST_TMP/opcolors.XXXXXX")"
   trap 'rm -rf "${GHOSTTY_TMP:-}" "${TMUX_TMP:-}"' EXIT
   TMUX_TMPDIR="$TMUX_TMP" tmux -L colorchk -f "$ROOT/.tmux.conf" new-session -d -s probe 'sleep 10' \
     >/dev/null 2>&1 || fail 'tmux failed to load .tmux.conf'

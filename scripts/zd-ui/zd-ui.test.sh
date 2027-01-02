@@ -184,7 +184,9 @@ check("mixed tmux options compose in one file without clobbering each other", Tr
 
 # Apply on an isolated copy of the dotfiles tree; never touch host config.
 with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
-    root = Path(td)
+    # Canonicalize so logged paths match zd-ui's resolved ROOT on macOS
+    # (/var is a symlink to /private/var).
+    root = Path(td).resolve()
     (root / "scripts" / "zd-ui").mkdir(parents=True)
     for name in ("zd-ui.py", "pairs.json", "glyphs.json", "choices.json"):
         shutil.copy2(script_dir / name, root / "scripts" / "zd-ui" / name)

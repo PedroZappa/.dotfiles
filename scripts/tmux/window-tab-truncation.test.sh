@@ -3,7 +3,10 @@
 # Runs against an isolated tmux server using the user's ~/.tmux.conf.
 set -euo pipefail
 
-SOCKET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/opencode/tmux-trunc.XXXXXX")"
+# isolated server path stays short even when TMPDIR is deep (e.g. CI/pty).
+TEST_TMP="/tmp"
+[[ -w "$TEST_TMP" ]] || TEST_TMP="${TMPDIR:-/tmp}"
+SOCKET_DIR="$(mktemp -d "$TEST_TMP/optrunc.XXXXXX")"
 cleanup() {
     TMUX_TMPDIR="$SOCKET_DIR" tmux -L trunctest kill-server 2>/dev/null || true
     rm -rf "$SOCKET_DIR"
@@ -41,6 +44,10 @@ CYAN = palette['base']['cyan']
 YELLOW = palette['base']['yellow']
 r, g, b = (int(YELLOW[i:i + 2], 16) for i in (1, 3, 5))
 YELLOW_BG = f'\x1b[48;2;{r};{g};{b}m'.encode()
+# 256-color clients emit the nearest xterm cube entry instead of RGB escapes.
+levels = (0, 95, 135, 175, 215, 255)
+cube = [min(range(6), key=lambda i: abs(levels[i] - c)) for c in (r, g, b)]
+YELLOW_256_BG = f'\x1b[48;5;{16 + 36 * cube[0] + 6 * cube[1] + cube[2]}m'.encode()
 env = dict(os.environ, TMUX_TMPDIR=sock, TERM='xterm-256color')
 attach_env = dict(env)
 attach_env.pop('TMUX', None)
@@ -113,7 +120,8 @@ try:
         except OSError:
             break
     check('right status section follows last tab cleanly with alerts and long active name',
-          b'1:' in out and b'6:' in out and b'zedro' in out and YELLOW_BG in out,
+          b'1:' in out and b'6:' in out and b'zedro' in out
+          and (YELLOW_BG in out or YELLOW_256_BG in out),
           'status sections missing or clipped')
 
     # Non-default status-right-style disables tmux's right-alignment padding and

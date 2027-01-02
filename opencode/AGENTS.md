@@ -385,6 +385,18 @@ Keep `ROADMAP.md` as a short index of active and blocked work with links to the
 documents that own the detail; archive completed phases in the same change. Full
 rules in the `engineering-details` reference.
 
+### 12.12 macOS Unix socket paths in tests
+
+macOS limits Unix domain socket paths to 104 bytes, and `/var` resolves to
+`/private/var`. Deep isolated `TMPDIR` values (such as those created by
+`make test`) make tmux and other socket-based test servers fail with
+`File name too long`. When a test starts a local server over a Unix socket,
+place its socket directory in a short writable base such as `/tmp` (falling
+back to `${TMPDIR:-/tmp}` only if `/tmp` is not writable), even when the rest
+of the test uses an isolated `TMPDIR`. Follow the existing pattern in
+`scripts/tmux/opencode-alert.test.sh`; do not skip or weaken the test to work
+around socket path length.
+
 ## 13. Interactive manual-testing wizards
 
 After implementing a feature with a human-visible boundary that deterministic
