@@ -365,11 +365,17 @@ dconf dump /org/gnome/shell/extensions/ > ~/.dotfiles/gnome-shell-extension.ini
   keeping its spacing (e.g. the tmux window separator).
   The interactive picker supports multiple programs and options per run; press
   `Ctrl-B` to step back one menu (value → options → programs) without losing
-  selections already made, so several settings can be staged into one combined
-  diff before applying. `Esc` cancels the whole run atomically.
-  Supports `--list`, `--current`, `--check`, `--preview-*`, `--diff OPTION
-  CHOICE`, `--set OPTION CHOICE`, `--option OPTION`, `--no-apply`, and
-  `--no-reload`.
+  selections already made, `Ctrl-G` to jump straight to the program menu,
+  `Ctrl-R` in the option menu to re-pick staged values, and `Esc` to cancel the
+  whole run atomically. Unchanged menus and already-staged values are skipped;
+  a final `review>` menu previews the combined diff with `apply / more / cancel`
+  so more settings can be added without navigating back, and previews reflect
+  in-run staged choices. Run `--controls` for the full key and CLI reference. See
+  [docs/ZD_UI_ROADMAP.md](docs/ZD_UI_ROADMAP.md) for planned improvements.
+  Supports `--controls`, `--list`, `--current`, `--check`, `--preview-*`,
+  repeatable `--diff OPTION=CHOICE` / `--set OPTION=CHOICE` (legacy
+  `OPTION CHOICE` also works), `--plan FILE|-` (JSON object or list),
+  `--option OPTION`, `--no-apply`, and `--no-reload`.
 - `make wizard` runs the opt-in vault workflow wizard (see above).
 
 | Area | Scripts |

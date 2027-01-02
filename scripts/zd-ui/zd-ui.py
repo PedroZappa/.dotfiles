@@ -24,6 +24,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -186,6 +187,59 @@ EXPECTED_SLOTS = {
 }
 
 
+CONTROLS_TEXT = """\
+zd-ui controls and CLI reference
+
+Interactive workflow
+  1. programs>  choose one or more tools (yazi, nvim, tmux)
+  2. options>   choose settings for each selected tool
+  3. value>     pick a value for each setting with a live ANSI preview
+  4. review>  inspect the combined diff, then apply, add more, or cancel
+     (tmux.conf auto-sources on apply when tmux changed)
+
+Review menu
+  apply    write the combined diff (default)
+  more     return to program selection with staged choices kept
+  cancel   abort without writing; Esc does the same
+
+Interactive keys (fzf)
+  Tab / Shift-Tab  toggle an item in multi-select menus
+  Ctrl-A / Ctrl-X  select all / deselect all
+  Enter            confirm current menu
+  Esc              cancel the entire run without writing anything
+  Ctrl-B           back one menu (value -> options -> programs)
+  Ctrl-G           jump straight to the program menu from any menu
+  Ctrl-R           in options> re-pick staged values for selected options
+  Ctrl-D / Ctrl-U  page down / up in the value preview
+  ?                toggle the preview pane in value>
+
+CLI commands
+  make zd-ui / zd-ui.py            interactive picker (default)
+  --controls                       show this reference
+  --list                           list every option, current value, and choices
+  --current                        print only current values
+  --check                          validate catalogs and option slots
+  --preview-program PROGRAM        show current settings for one tool
+  --preview-option OPTION          preview one option's current rendering
+  --preview-choice OPTION CHOICE   preview one choice
+  --diff OPTION=CHOICE             print coloured combined diff (repeatable; OPTION CHOICE also works)
+  --set OPTION=CHOICE              apply one or more choices (repeatable; sources tmux.conf)
+  --plan FILE|-                    apply combined choices from JSON (object or [{option, choice}])
+  --option OPTION                  preselect option(s) in interactive mode (repeatable)
+  --no-apply                       show the combined diff without writing
+  --no-reload                      skip tmux source-file after applying
+  --help                           argparse flag summary
+
+Examples
+  make zd-ui ARGS='--no-apply'
+  make zd-ui ARGS='--option tmux-windows --no-apply'
+  python3 scripts/zd-ui/zd-ui.py --set tmux-status-position bottom
+  python3 scripts/zd-ui/zd-ui.py --set tmux-status-position=bottom --set yazi=pixels-big
+  python3 scripts/zd-ui/zd-ui.py --diff tmux-window-sep-glyph=separator-none --diff tmux-windows=rounded
+  printf '{"tmux-status-position": "bottom", "yazi": "pixels-big"}' | zd-ui --plan -
+"""
+
+
 class UIEditorError(Exception):
     """Catalog or target state error."""
 
@@ -193,7 +247,20 @@ class UIEditorError(Exception):
 BACK = object()
 """Returned by a picker when the user presses Ctrl-B to go to the prior menu."""
 
+TOOLS = object()
+"""Returned by a picker when the user presses Ctrl-G to jump to the program menu."""
+
 EXPECT_BACK = "ctrl-b"
+EXPECT_REPICK = "ctrl-r"
+EXPECT_TOOLS = "ctrl-g"
+EXPECT_KEYS = (EXPECT_BACK, EXPECT_REPICK, EXPECT_TOOLS)
+
+
+@dataclass(frozen=True)
+class Repick:
+    """Ctrl-R in the option menu: clear staged values and re-pick these options."""
+
+    names: tuple[str, ...]
 
 
 def load_catalogs() -> dict:
@@ -342,12 +409,19 @@ def bubble(open_char: str, close_char: str, outer: str, seg: str, fg: str, label
     )
 
 
-def current_pair(option_name: str, catalogs: dict) -> dict:
+def current_pair(option_name: str, catalogs: dict, staged: dict | None = None) -> dict:
+    """Return the staged choice for an option if any, else the on-disk choice."""
+    if staged and option_name in staged:
+        return staged[option_name]
     values, choice = detect_option(OPTION_BY_NAME[option_name], catalogs)
     if choice:
         return choice
-    # custom pair: build a display dict from raw values
-    return {"id": "custom", "title": "custom", "open": values["open"], "close": values["close"]}
+    # custom on-disk value: keep every slot and provide choice-shaped keys
+    return {
+        "id": "custom", "title": "custom", "literal": True,
+        "open": values.get("open", ""), "close": values.get("close", ""),
+        "char": values.get("value", ""), "value": values.get("value", ""),
+    }
 
 
 def as_glyph(value: str) -> str:
@@ -358,16 +432,20 @@ def as_glyph(value: str) -> str:
 
 
 def pair_glyphs(choice: dict) -> tuple[str, str]:
+    if choice.get("literal"):
+        return choice.get("open", ""), choice.get("close", "")
     return as_glyph(choice["open"]), as_glyph(choice["close"])
 
 
-def render_option_preview(option: Target, choice: dict, colors: dict[str, str], catalogs: dict) -> str:
+def render_option_preview(
+    option: Target, choice: dict, colors: dict[str, str], catalogs: dict, staged: dict | None = None,
+) -> str:
     """Render a focused ANSI preview of the option with the candidate choice applied."""
     reset, p = "\x1b[0m", colors
     surface, bg, fg, black = p["surface"], p["bg"], p["fg"], p["black"]
     purple, yellow, green, red, sel = p["purple"], p["yellow"], p["green"], p["red"], p["selection"]
-    win = pair_glyphs(current_pair("tmux-windows", catalogs))
-    pane = pair_glyphs(current_pair("tmux-panes", catalogs))
+    win = pair_glyphs(current_pair("tmux-windows", catalogs, staged))
+    pane = pair_glyphs(current_pair("tmux-panes", catalogs, staged))
 
     def tab(o: str, c: str, seg: str, text: str, text_fg: str) -> str:
         return bubble(o, c, surface, seg, text_fg, text)
@@ -398,8 +476,8 @@ def render_option_preview(option: Target, choice: dict, colors: dict[str, str], 
             lines.append("  " + tab(o, c, green, pad + "1:zsh ", black)
                          + tab(o, c, yellow, pad + "2:nvim* ", black) + reset)
     elif option.name in ("tmux-window-sep-glyph", "tmux-window-sep-color"):
-        glyph = current_pair("tmux-window-sep-glyph", catalogs)["char"] if option.name == "tmux-window-sep-color" else choice["char"]
-        color_tok = current_pair("tmux-window-sep-color", catalogs)["value"] if option.name == "tmux-window-sep-glyph" else choice["value"]
+        glyph = current_pair("tmux-window-sep-glyph", catalogs, staged).get("char", "") if option.name == "tmux-window-sep-color" else choice["char"]
+        color_tok = current_pair("tmux-window-sep-color", catalogs, staged).get("value", "") if option.name == "tmux-window-sep-glyph" else choice["value"]
         color = next((c["color"] for c in catalog_choices(OPTION_BY_NAME["tmux-window-sep-color"], catalogs) if c.get("value") == color_tok), green)
         sep = ansi(fg=color or green, bg=surface, bold=True) + glyph + reset
         lines.append("  " + tab(*win, purple, " 1:zsh ", yellow) + " "
@@ -412,9 +490,9 @@ def render_option_preview(option: Target, choice: dict, colors: dict[str, str], 
         lines.append("  " + tab(*win, purple, " 1:zsh ", yellow)
                      + tab(*win, yellow, (f" {choice['char']}" if choice["char"] else "") + " 2:nvim ", black) + reset)
     elif option.name in ("tmux-icon-date", "tmux-icon-clock", "tmux-icon-divider"):
-        d = choice["char"] if option.name == "tmux-icon-date" else current_pair("tmux-icon-date", catalogs)["char"]
-        k = choice["char"] if option.name == "tmux-icon-clock" else current_pair("tmux-icon-clock", catalogs)["char"]
-        s = choice["char"] if option.name == "tmux-icon-divider" else current_pair("tmux-icon-divider", catalogs)["char"]
+        d = choice["char"] if option.name == "tmux-icon-date" else current_pair("tmux-icon-date", catalogs, staged).get("char", "")
+        k = choice["char"] if option.name == "tmux-icon-clock" else current_pair("tmux-icon-clock", catalogs, staged).get("char", "")
+        s = choice["char"] if option.name == "tmux-icon-divider" else current_pair("tmux-icon-divider", catalogs, staged).get("char", "")
         lines.append("  " + ansi(fg=yellow, bg=surface, bold=True) + f" {d} " + ansi(fg=green, bg=surface, bold=True)
                      + " 2027-01-02 " + ansi(fg=yellow, bg=surface, bold=True) + f"{k} "
                      + ansi(fg=green, bg=surface, bold=True) + "11:30"
@@ -470,7 +548,7 @@ def render_option_preview(option: Target, choice: dict, colors: dict[str, str], 
 
     lines.extend([
         "",
-        f"  {ansi(fg=p['comment'], bg=surface)}Enter selects · Ctrl-B back · Esc cancels · tmux.conf auto-sources on apply{reset}",
+        f"  {ansi(fg=p['comment'], bg=surface)}Enter selects · Ctrl-B back · Ctrl-G tools · Esc cancels · tmux.conf auto-sources on apply{reset}",
     ])
     return "\n".join(lines) + "\n"
 
@@ -512,10 +590,83 @@ def format_diff(plan: dict[str, tuple[str, str]], colored: bool = False, colors:
     return "".join(chunks)
 
 
-def fzf_env() -> dict[str, str]:
+STAGED_ENV = "ZD_UI_STAGED"
+
+
+def parse_pair_args(entries: list[list[str]], catalogs: dict) -> list[tuple[Target, dict]]:
+    """Parse repeatable OPTION=CHOICE (or legacy OPTION CHOICE) arguments."""
+    pairs: list[tuple[Target, dict]] = []
+    for entry in entries:
+        if all("=" in token for token in entry):
+            tokens = [token.split("=", 1) for token in entry]
+        elif len(entry) == 2:
+            tokens = [(entry[0], entry[1])]
+        else:
+            raise UIEditorError(f"expected OPTION=CHOICE or OPTION CHOICE, got {' '.join(entry)!r}")
+        for name, cid in tokens:
+            option = OPTION_BY_NAME.get(name)
+            if not option:
+                raise UIEditorError(f"unknown option: {name!r}")
+            pairs.append((option, find_choice(option, cid, catalogs)))
+    return pairs
+
+
+def load_plan_pairs(path: str, catalogs: dict) -> list[tuple[Target, dict]]:
+    """Load a JSON plan as an option->choice object or a list of pairs."""
+    text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise UIEditorError(f"invalid plan JSON: {exc}") from exc
+    if isinstance(data, dict):
+        items = list(data.items())
+    elif isinstance(data, list):
+        items = []
+        for entry in data:
+            if isinstance(entry, dict) and "option" in entry and "choice" in entry:
+                items.append((entry["option"], entry["choice"]))
+            elif isinstance(entry, (list, tuple)) and len(entry) == 2:
+                items.append((entry[0], entry[1]))
+            else:
+                raise UIEditorError("plan entries must be {option, choice} objects or [option, choice] pairs")
+    else:
+        raise UIEditorError("plan must be a JSON object or array")
+    return parse_pair_args([[str(name), str(cid)] for name, cid in items], catalogs)
+
+
+def fzf_env(staged: dict | None = None) -> dict[str, str]:
     env = os.environ.copy()
     env.setdefault("FZF_DEFAULT_OPTS_FILE", str(ROOT / "fzf" / "fzf.conf"))
+    if staged:
+        env[STAGED_ENV] = json.dumps({
+            name: choice["id"] for name, choice in staged.items() if "id" in choice
+        })
+    else:
+        env.pop(STAGED_ENV, None)
     return env
+
+
+def staged_from_env(catalogs: dict) -> dict[str, dict]:
+    """Resolve the staged choice IDs passed to fzf preview subprocesses."""
+    raw = os.environ.get(STAGED_ENV)
+    if not raw:
+        return {}
+    try:
+        ids = json.loads(raw)
+        if not isinstance(ids, dict):
+            return {}
+    except (ValueError, TypeError):
+        return {}
+    resolved = {}
+    for name, cid in ids.items():
+        option = OPTION_BY_NAME.get(name)
+        if option is None or not isinstance(cid, str):
+            continue
+        try:
+            resolved[name] = find_choice(option, cid, catalogs)
+        except UIEditorError:
+            continue
+    return resolved
 
 
 def require_fzf() -> str:
@@ -525,10 +676,10 @@ def require_fzf() -> str:
     return fzf
 
 
-def run_fzf(args: list[str], text: str) -> tuple[int, str]:
+def run_fzf(args: list[str], text: str, staged: dict | None = None) -> tuple[int, str]:
     proc = subprocess.run(
         [require_fzf(), *args], input=text, text=True, encoding="utf-8",
-        stdout=subprocess.PIPE, env=fzf_env(),
+        stdout=subprocess.PIPE, env=fzf_env(staged),
     )
     return proc.returncode, proc.stdout
 
@@ -541,8 +692,8 @@ def parse_expect(out: str) -> tuple[str, list[str]]:
     keeping non-interactive callers and tests compatible.
     """
     lines = out.splitlines()
-    if lines and lines[0] == EXPECT_BACK:
-        return EXPECT_BACK, lines[1:]
+    if lines and lines[0] in EXPECT_KEYS:
+        return lines[0], lines[1:]
     if lines and lines[0] == "":
         return "", lines[1:]
     return "", lines
@@ -638,6 +789,7 @@ def pick_programs(catalogs: dict, staged: dict | None = None) -> list[str] | Non
             "--bind=ctrl-a:select-all,ctrl-x:deselect-all",
         ],
         make_program_input(catalogs, colors, staged),
+        staged=staged,
     )
     if rc == 130:
         return None
@@ -646,7 +798,7 @@ def pick_programs(catalogs: dict, staged: dict | None = None) -> list[str] | Non
     return [line.split("\t")[0] for line in out.splitlines() if line.strip()]
 
 
-def pick_options(program: str, catalogs: dict, staged: dict | None = None) -> list[str] | object | None:
+def pick_options(program: str, catalogs: dict, staged: dict | None = None) -> list[str] | Repick | object | None:
     options = [o for o in OPTIONS if o.program == program]
     if len(options) == 1:
         return [options[0].name]
@@ -655,41 +807,53 @@ def pick_options(program: str, catalogs: dict, staged: dict | None = None) -> li
         [
             "--multi", "--ansi", "--reverse", "--height=~70%",
             "--delimiter=\t", "--with-nth=2,3", "--prompt=options> ",
-            f"--header=Step 2 ({program}): choose options to configure · Tab toggles · Ctrl-A all · Ctrl-B back · Enter continues · Esc cancels",
+            f"--header=Step 2 ({program}): choose options · Tab toggles · Ctrl-A all · Ctrl-R re-pick · Ctrl-B back · Ctrl-G tools · Enter continues · Esc cancels",
             "--preview=" + preview_cmd("--preview-option", "{1}"),
             "--preview-window=right:55%:wrap",
             "--bind=ctrl-a:select-all,ctrl-x:deselect-all",
-            f"--expect={EXPECT_BACK}",
+            f"--expect={EXPECT_BACK},{EXPECT_REPICK},{EXPECT_TOOLS}",
         ],
         make_option_input(program, catalogs, colors, staged),
+        staged=staged,
     )
     if rc == 130:
         return None
     if rc != 0:
         raise UIEditorError(f"fzf exited with {rc}")
     key, lines = parse_expect(out)
+    names = tuple(line.split("\t")[0] for line in lines if line.strip())
     if key == EXPECT_BACK:
         return BACK
-    return [line.split("\t")[0] for line in lines if line.strip()]
+    if key == EXPECT_REPICK:
+        return Repick(names)
+    if key == EXPECT_TOOLS:
+        return TOOLS
+    return list(names)
 
 
 def pick_choice(
-    option: Target, catalogs: dict, step: int, total: int, staged_id: str | None = None,
+    option: Target, catalogs: dict, step: int, total: int, staged: dict | None = None,
+    allow_navigation: bool = True,
 ) -> dict | object | None:
     choices = catalog_choices(option, catalogs)
     colors = load_config_colors()
-    current = detect_option(option, catalogs)[1]
+    staged = staged or {}
+    current = staged.get(option.name) or detect_option(option, catalogs)[1]
+    nav_hint = " · Ctrl-B back · Ctrl-G tools" if allow_navigation else ""
+    args = [
+        "--ansi", "--reverse", "--cycle", "--height=~90%",
+        "--delimiter=\t", "--with-nth=2,3", "--prompt=value> ",
+        f"--header=Step 3 ({step}/{total}): {option.label} · ↑/↓ with live preview · Enter selects{nav_hint} · Esc cancels",
+        "--preview=" + preview_cmd("--preview-choice", option.name, "{1}"),
+        "--preview-window=right:62%:wrap",
+        "--bind=ctrl-d:preview-page-down,ctrl-u:preview-page-up,?:toggle-preview",
+    ]
+    if allow_navigation:
+        args.append(f"--expect={EXPECT_BACK},{EXPECT_TOOLS}")
     rc, out = run_fzf(
-        [
-            "--ansi", "--reverse", "--cycle", "--height=~90%",
-            "--delimiter=\t", "--with-nth=2,3", "--prompt=value> ",
-            f"--header=Step 3 ({step}/{total}): {option.label} · ↑/↓ with live preview · Enter selects · Ctrl-B back · Esc cancels",
-            "--preview=" + preview_cmd("--preview-choice", option.name, "{1}"),
-            "--preview-window=right:62%:wrap",
-            "--bind=ctrl-d:preview-page-down,ctrl-u:preview-page-up,?:toggle-preview",
-            f"--expect={EXPECT_BACK}",
-        ],
-        make_choice_input(option, choices, staged_id or (current["id"] if current else None), colors),
+        args,
+        make_choice_input(option, choices, current["id"] if current else None, colors),
+        staged=staged,
     )
     if rc == 130:
         return None
@@ -698,14 +862,19 @@ def pick_choice(
     key, lines = parse_expect(out)
     if key == EXPECT_BACK:
         return BACK
+    if key == EXPECT_TOOLS:
+        return TOOLS
     cid = lines[0].split("\t")[0] if lines and lines[0].strip() else ""
     return find_choice(option, cid, catalogs) if cid else None
 
 
-def preview_program(program: str, catalogs: dict, colors: dict) -> str:
+def preview_program(program: str, catalogs: dict, colors: dict, staged: dict | None = None) -> str:
     reset = "\x1b[0m"
     title, desc = PROGRAMS[program]
     current = detect_all(catalogs, program)
+    for name, choice in (staged or {}).items():
+        if name in current:
+            current[name] = choice
     lines = [f"{ansi(fg=colors['purple'], bold=True)}{title}{reset}  {ansi(fg=colors['comment'])}{desc}{reset}", ""]
     for option in OPTIONS:
         if option.program != program:
@@ -719,75 +888,170 @@ def preview_program(program: str, catalogs: dict, colors: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def interactive(catalogs: dict, preselected_options: list[str] | None, apply: bool, reload: bool) -> int:
-    staged: dict[str, dict] = {}
+def pick_review(diff: str, count: int, allow_more: bool = True) -> str | None:
+    """Review the combined diff and choose apply / more / cancel (Esc = None)."""
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".diff", prefix="zd-ui-review-", encoding="utf-8", delete=False,
+    ) as handle:
+        handle.write(diff if diff else "no changes\n")
+        path = handle.name
+    try:
+        choices = "apply\tApply staged changes\n"
+        if allow_more:
+            choices += "more\tAdd or change more settings\n"
+        choices += "cancel\tCancel without writing\n"
+        rc, out = run_fzf(
+            [
+                "--ansi", "--reverse", "--height=~85%",
+                "--delimiter=\t", "--with-nth=2", "--prompt=review> ",
+                f"--header=Review: combined diff ({count} setting(s)) · Enter confirms · Esc cancels",
+                f"--preview=cat {shlex.quote(path)}",
+                "--preview-window=right:65%:wrap",
+            ],
+            choices,
+        )
+    finally:
+        os.unlink(path)
+    if rc == 130:
+        return None
+    if rc != 0:
+        raise UIEditorError(f"fzf exited with {rc}")
+    return out.splitlines()[0].split("\t")[0] if out.strip() else "apply"
+
+
+def _collect_selections(
+    catalogs: dict, preselected_options: list[str] | None, staged: dict[str, dict],
+) -> dict[str, dict] | None:
+    """Run one selection round; return staged choices or None when cancelled."""
     if preselected_options:
         queue = list(dict.fromkeys(preselected_options))
         for idx, name in enumerate(queue, start=1):
-            choice = pick_choice(OPTION_BY_NAME[name], catalogs, idx, len(queue))
-            if choice is None or choice is BACK:
-                return 0
+            choice = pick_choice(OPTION_BY_NAME[name], catalogs, idx, len(queue), staged, allow_navigation=False)
+            if choice is None:
+                return None
             staged[name] = choice
-    else:
-        programs: list[str] = []
-        selected_options: dict[str, list[str]] = {}
-        p_idx = 0
-        while True:
-            if not programs:
-                picked = pick_programs(catalogs, staged)
-                if picked is None:
-                    return 0
-                programs = picked
-                if not programs:
-                    continue
-                selected_options = {}
-                p_idx = 0
-            if p_idx >= len(programs):
-                queue = [name for program in programs for name in selected_options.get(program, [])]
-                if not queue:
-                    programs = []
-                    continue
-                total = len(queue)
-                back_to_program: str | None = None
-                while queue:
-                    name = queue[0]
-                    choice = pick_choice(
-                        OPTION_BY_NAME[name], catalogs, total - len(queue) + 1, total,
-                        staged.get(name, {}).get("id"),
-                    )
-                    if choice is BACK:
-                        back_to_program = OPTION_BY_NAME[name].program
-                        break
-                    if choice is None:
-                        return 0
-                    staged[name] = choice
-                    queue.pop(0)
-                if back_to_program is not None:
-                    if sum(1 for o in OPTIONS if o.program == back_to_program) == 1:
-                        programs = []  # single-option tool has no option menu to go back to
-                    else:
-                        p_idx = programs.index(back_to_program)
-                    continue
-                break
-            program = programs[p_idx]
+        return staged
+
+    programs: list[str] = []
+    selected_options: dict[str, list[str]] = {}
+    dirty_programs: set[str] = set()
+    dirty_values: list[str] = []
+    completed_in_round = 0
+    show_programs = True
+    while True:
+        if show_programs:
+            picked = pick_programs(catalogs, staged)
+            if picked is None:
+                return None
+            old_programs, programs = set(programs), picked
+            new_programs = set(programs)
+            show_programs = False
+            for program in old_programs - new_programs:
+                selected_options.pop(program, None)
+            staged = {
+                name: choice for name, choice in staged.items()
+                if OPTION_BY_NAME[name].program in new_programs
+            }
+            dirty_values = [
+                name for name in dirty_values
+                if OPTION_BY_NAME[name].program in new_programs
+            ]
+            for program in new_programs - old_programs:
+                selected_options[program] = []
+                dirty_programs.add(program)
+            dirty_programs.intersection_update(new_programs)
+            continue
+        if dirty_programs:
+            program = next(p for p in programs if p in dirty_programs)
+            dirty_programs.remove(program)
             chosen = pick_options(program, catalogs, staged)
-            if chosen is BACK:
-                programs = []  # step back to the program/tool menu
+            if chosen is BACK or chosen is TOOLS:
+                dirty_programs.add(program)
+                show_programs = True
                 continue
             if chosen is None:
-                return 0
-            selected_options[program] = chosen
-            p_idx += 1
-        active = {name for program in programs for name in selected_options.get(program, [])}
-        staged = {name: choice for name, choice in staged.items() if name in active}
-    selections = [(OPTION_BY_NAME[name], choice) for name, choice in staged.items()]
-    plan = plan_selections(selections, catalogs)
-    diff = format_diff(plan)
-    if not apply:
-        sys.stdout.write(diff if diff else "no changes\n")
-        return 0
-    sys.stdout.write(diff)
-    return write_plan(plan, reload=reload)
+                return None
+            if isinstance(chosen, Repick):
+                program_options = [o.name for o in OPTIONS if o.program == program]
+                names = chosen.names if chosen.names else tuple(selected_options.get(program) or program_options)
+                for name in names:
+                    staged.pop(name, None)
+                repicked = [name for name in program_options if name in names]
+                selected_options[program] = [
+                    name for name in program_options
+                    if name in repicked or name in selected_options.get(program, [])
+                ]
+                dirty_values = [
+                    name for name in dirty_values
+                    if name not in repicked and name not in staged
+                ]
+                dirty_values = repicked + dirty_values
+                continue
+            old = selected_options.get(program, [])
+            new = list(chosen)
+            selected_options[program] = new
+            removed = set(old) - set(new)
+            for name in removed:
+                staged.pop(name, None)
+            active_names = {n for p in programs for n in selected_options.get(p, [])}
+            dirty_values = [name for name in dirty_values if name not in removed and name in active_names]
+            dirty_values.extend(
+                name for name in new
+                if name not in old and name not in dirty_values and name not in staged
+            )
+            continue
+        if dirty_values:
+            name = dirty_values[0]
+            choice = pick_choice(
+                OPTION_BY_NAME[name], catalogs,
+                step=completed_in_round + 1,
+                total=completed_in_round + len(dirty_values),
+                staged=staged,
+            )
+            if choice is TOOLS:
+                show_programs = True
+                continue
+            if choice is BACK:
+                program = OPTION_BY_NAME[name].program
+                if sum(1 for o in OPTIONS if o.program == program) > 1:
+                    dirty_programs.add(program)
+                else:
+                    show_programs = True
+                continue
+            if choice is None:
+                return None
+            staged[name] = choice
+            completed_in_round += 1
+            dirty_values.pop(0)
+            continue
+        break
+    active = {name for program in programs for name in selected_options.get(program, [])}
+    return {name: choice for name, choice in staged.items() if name in active}
+
+
+def interactive(catalogs: dict, preselected_options: list[str] | None, apply: bool, reload: bool) -> int:
+    staged: dict[str, dict] = {}
+    while True:
+        picked = _collect_selections(catalogs, preselected_options, staged)
+        if picked is None:
+            return 0
+        staged = picked
+        selections = [(OPTION_BY_NAME[name], choice) for name, choice in staged.items()]
+        plan = plan_selections(selections, catalogs)
+        diff = format_diff(plan)
+        if not apply:
+            sys.stdout.write(diff if diff else "no changes\n")
+            return 0
+        if not diff:
+            sys.stdout.write("no changes\n")
+            return 0
+        decision = pick_review(diff, len(selections), allow_more=not preselected_options)
+        if decision in (None, "cancel"):
+            return 0
+        if decision == "more":
+            continue
+        sys.stdout.write(diff)
+        return write_plan(plan, reload=reload)
 
 
 def reload_tmux() -> tuple[bool, str]:
@@ -814,23 +1078,34 @@ def write_plan(plan: dict[str, tuple[str, str]], reload: bool = True) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Run --controls for the full keybinding and CLI reference.",
+    )
     action = parser.add_mutually_exclusive_group()
+    action.add_argument("--controls", action="store_true", help="show interactive keys and CLI commands")
     action.add_argument("--list", action="store_true", help="list all options with current values and available choices")
     action.add_argument("--current", action="store_true", help="show current value of every option")
     action.add_argument("--check", action="store_true", help="validate catalogs and all option slots")
     action.add_argument("--preview-program", metavar="PROGRAM", help="print current settings for a program")
     action.add_argument("--preview-option", metavar="OPTION", help="print current rendered preview for an option")
     action.add_argument("--preview-choice", nargs=2, metavar=("OPTION", "CHOICE"), help="print focused preview for a choice")
-    action.add_argument("--diff", nargs=2, metavar=("OPTION", "CHOICE"), help="print coloured diff for one choice without writing")
-    action.add_argument("--set", nargs=2, metavar=("OPTION", "CHOICE"), help="apply one choice to one option")
+    action.add_argument("--diff", action="append", nargs="+", metavar=("OPTION", "CHOICE"),
+                        help="print coloured combined diff (repeatable OPTION=CHOICE or OPTION CHOICE)")
+    action.add_argument("--set", action="append", nargs="+", metavar=("OPTION", "CHOICE"),
+                        help="apply one or more choices (repeatable OPTION=CHOICE or OPTION CHOICE)")
+    action.add_argument("--plan", metavar="FILE|-", help="apply combined choices from JSON (object or [{option, choice}])")
     parser.add_argument("--no-apply", action="store_true", help="browse interactively without writing")
     parser.add_argument("--no-reload", action="store_true", help="do not run tmux source-file after applying")
     parser.add_argument("--option", action="append", choices=[o.name for o in OPTIONS], help="preselect option(s) in interactive mode")
     args = parser.parse_args()
 
     try:
+        if args.controls:
+            sys.stdout.write(CONTROLS_TEXT)
+            return 0
         catalogs = load_catalogs()
+        staged = staged_from_env(catalogs)
         colors = load_config_colors()
         current = detect_all(catalogs)
         if args.list:
@@ -871,40 +1146,40 @@ def main() -> int:
         if args.preview_program:
             if args.preview_program not in PROGRAMS:
                 raise UIEditorError(f"unknown program: {args.preview_program!r}")
-            sys.stdout.write(preview_program(args.preview_program, catalogs, colors))
+            sys.stdout.write(preview_program(args.preview_program, catalogs, colors, staged))
             return 0
         if args.preview_option:
             option = OPTION_BY_NAME.get(args.preview_option)
             if not option:
                 raise UIEditorError(f"unknown option: {args.preview_option!r}")
-            choice = current[option.name] or {
-                "id": "custom", "title": "custom",
+            choice = staged.get(option.name) or current[option.name] or {
+                "id": "custom", "title": "custom", "literal": True,
+                "char": "", "value": "", "open": "", "close": "",
                 **{k: v for k, v in detect_option(option, catalogs)[0].items()},
             }
-            sys.stdout.write(render_option_preview(option, choice, colors, catalogs))
+            sys.stdout.write(render_option_preview(option, choice, colors, catalogs, staged))
             return 0
         if args.preview_choice:
             name, cid = args.preview_choice
             option = OPTION_BY_NAME.get(name)
             if not option:
                 raise UIEditorError(f"unknown option: {name!r}")
-            sys.stdout.write(render_option_preview(option, find_choice(option, cid, catalogs), colors, catalogs))
+            sys.stdout.write(
+                render_option_preview(option, find_choice(option, cid, catalogs), colors, catalogs, staged)
+            )
             return 0
         if args.diff:
-            name, cid = args.diff
-            option = OPTION_BY_NAME.get(name)
-            if not option:
-                raise UIEditorError(f"unknown option: {name!r}")
-            plan = plan_selections([(option, find_choice(option, cid, catalogs))], catalogs)
+            pairs = parse_pair_args(args.diff, catalogs)
+            plan = plan_selections(pairs, catalogs)
             sys.stdout.write(format_diff(plan, colored=True, colors=colors) or "no changes\n")
             return 0
-        if args.set:
-            name, cid = args.set
-            option = OPTION_BY_NAME.get(name)
-            if not option:
-                raise UIEditorError(f"unknown option: {name!r}")
-            plan = plan_selections([(option, find_choice(option, cid, catalogs))], catalogs)
-            sys.stdout.write(format_diff(plan))
+        if args.set or args.plan:
+            pairs = parse_pair_args(args.set, catalogs) if args.set else load_plan_pairs(args.plan, catalogs)
+            plan = plan_selections(pairs, catalogs)
+            diff = format_diff(plan)
+            sys.stdout.write(diff or "no changes\n")
+            if args.no_apply:
+                return 0
             return write_plan(plan, reload=not args.no_reload)
         return interactive(catalogs, args.option, not args.no_apply, not args.no_reload)
     except UIEditorError as exc:
