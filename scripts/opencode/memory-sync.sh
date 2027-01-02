@@ -4,7 +4,14 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MEM="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/agent-memory"
+MEM="${MEM_SYNC_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/opencode/agent-memory}"
+PULL_ONLY=0
+
+case "${1:-}" in
+  --pull-only) PULL_ONLY=1; shift ;;
+  "") ;;
+  *) printf 'memory-sync: unknown option: %s\n' "$1" >&2; exit 1 ;;
+esac
 
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
@@ -54,6 +61,17 @@ if ! git -C "$MEM" symbolic-ref -q HEAD >/dev/null; then
     exit 1
   fi
   git -C "$MEM" checkout -q main
+fi
+
+if (( PULL_ONLY )); then
+  if [[ -n "$(git -C "$MEM" status --porcelain)" ]]; then
+    printf 'memory-sync: pull-only mode refuses local changes; use make memory-propose to submit new knowledge\n' >&2
+    exit 1
+  fi
+  git -C "$MEM" checkout -q main
+  git -C "$MEM" pull -q --ff-only origin main
+  printf 'memory-sync: pulled canonical main (read-only)\n'
+  exit 0
 fi
 
 # Stage known content paths before the pull so untracked notes participate

@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$SCRIPT_DIR/secret-rules.sh"
 
-MEM="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/agent-memory"
+MEM="${MEM_AUDIT_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/opencode/agent-memory}"
 if [[ ! -e "$MEM/.git" ]]; then
   printf 'memory-audit: private memory checkout not present; skipped\n'
   exit 0

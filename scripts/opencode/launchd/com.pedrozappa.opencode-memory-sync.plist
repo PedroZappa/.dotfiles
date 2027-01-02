@@ -7,6 +7,7 @@
   <key>ProgramArguments</key>
   <array>
     <string>__HOME__/.dotfiles/scripts/opencode/memory-sync.sh</string>
+    <string>--pull-only</string>
   </array>
   <key>WorkingDirectory</key>
   <string>__HOME__/.dotfiles</string>

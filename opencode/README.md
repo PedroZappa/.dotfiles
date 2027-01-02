@@ -120,23 +120,34 @@ Personal memory lives in an independent private clone of
 from it is tracked in public `.dotfiles` — no gitlink, no submodule pointer.
 
 - `~/.local/share/opencode/files` symlinks to
-  `~/.local/share/opencode/agent-memory/files`, so
-  `experimental.home_memory: true` writes notes into the private repo.
+  `~/.local/share/opencode/agent-memory/files`, so agents read and update the
+  private workspace on demand via the `files` reference.
 - Personal personality preferences live in
   `~/.local/share/opencode/agent-memory/files/memory/personality.md`, loaded
   into every session via `instructions` in `opencode.json` (path only is
   public, content is private).
 - `~/.local/share/opencode/agent-memory/skills/` is added to the global
   `skills` search path so shared skills load automatically on every machine.
-- **This machine is the only maintenance writer.** `home_memory` runs its daily
-  unattended consolidation here; other machines keep `experimental.home_memory`
-  off and register a `files` reference to the synced directory instead, so they
-  read and write memory on demand without burning Go quota on maintenance runs.
-- Both machines sync the private repo directly through Git via
-  `make memory-sync` (`scripts/opencode/memory-sync.sh`): pull `--rebase
-  --autostash`, stage changes, audit them, commit, push to `origin/main`. A
-  systemd user timer (Linux) or LaunchAgent (macOS) runs it every 15/30 minutes.
-  No Syncthing, HA add-on, or `.git*` sync exclusion is needed.
+- **HA OS is the sole writer to canonical `main`.** `experimental.home_memory`
+  is off on workstations (no unattended transcript consolidation or Go quota
+  burn there); agents read canonical memory via `instructions` and
+  `references.files`.
+- Workstations refresh their checkout read-only with
+  `make memory-sync` (`scripts/opencode/memory-sync.sh --pull-only`) on a
+  systemd user timer (Linux, 15 min) or LaunchAgent (macOS, 30 min). The
+  timer refuses local changes; never sync `.git` over Syncthing.
+- New durable knowledge is submitted with `make memory-propose ARGS='--message "..."'`
+  (`scripts/opencode/memory-propose.sh`, Linux/macOS): an append-only,
+  audit-checked block goes to this host's own `inbox/<host>` branch in a
+  separate proposal checkout under `~/.local/state/opencode/memory-proposals`.
+  Host branches are disjoint, so concurrent workstations never collide.
+- On always-on HA OS, `make memory-consolidate`
+  (`scripts/opencode/memory-consolidate.sh`, default
+  `/share/agent-memory-consolidator`) fetches all `inbox/*` branches, appends
+  unseen proposal blocks to `files/memory/inbox/LOG.md`, records processed IDs
+  in `files/memory/inbox/.processed`, optionally runs `--consolidator CMD` for
+  semantic merging, audits staged content, and pushes `origin/main`. Schedule
+  it from the HA OS SSH & Web Terminal add-on or a custom add-on.
 - `scripts/opencode/memory-audit.sh` (`make check-memory`) runs before every
   memory commit, using shared rules from `scripts/opencode/secret-rules.sh` and
   a pre-commit hook inside the private repo as defense in depth. It rejects
@@ -144,10 +155,11 @@ from it is tracked in public `.dotfiles` — no gitlink, no submodule pointer.
   (including renamed files), printing only `file:line` locations — never the
   matched secret. A failure aborts the commit and push so the changes stay
   staged for inspection.
-- Agent-written skills from `home_memory` target `~/.config/opencode/skills`,
-  currently symlinked to the public `~/.dotfiles/opencode/skills`. Repoint that
-  symlink to `~/.local/share/opencode/agent-memory/skills` and load the public
-  skills via the `skills` array if those skills must also stay private.
+- If `home_memory` is enabled on any host, its agent-written skills target
+  `~/.config/opencode/skills`, currently symlinked to the public
+  `~/.dotfiles/opencode/skills`. Repoint that symlink to
+  `~/.local/share/opencode/agent-memory/skills` and load the public skills via
+  the `skills` array if those skills must also stay private.
 
 Bootstrap on another machine (Linux or macOS):
 
@@ -159,9 +171,10 @@ Bootstrap on another machine (Linux or macOS):
    `references.files` entry pointing at `~/.local/share/opencode/files` in
    `~/.config/opencode/opencode.json`. `setup.sh` preserves an existing local
    consumer `opencode.json` instead of replacing it.
-3. `setup.sh` installs the memory pre-commit hook and the periodic sync timer
-   (`systemctl --user` on Linux, `~/Library/LaunchAgents` on macOS). The timer
-   keeps the private checkout on `main` and pushes to its own origin.
+3. `setup.sh` installs the memory pre-commit hook and the periodic pull-only
+   sync timer (`systemctl --user` on Linux, `~/Library/LaunchAgents` on macOS).
+   The timer keeps the private checkout on `main` as a read-only mirror of
+   canonical `main`; submit new knowledge via `make memory-propose`.
 
 ## Security split
 

@@ -4,4 +4,4 @@ Description=Sync private OpenCode agent-memory repository
 [Service]
 Type=oneshot
 WorkingDirectory=%h/.dotfiles
-ExecStart=%h/.dotfiles/scripts/opencode/memory-sync.sh
+ExecStart=%h/.dotfiles/scripts/opencode/memory-sync.sh --pull-only

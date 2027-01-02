@@ -6,7 +6,7 @@ NVIM ?= nvim
 BENCH_FILE ?= $(HOME)/.cache/nvim-bench.log
 COLORS_GEN := scripts/colors/generate.py
 
-.PHONY: help test check check-colors check-secrets check-memory check-memory-layout memory-sync nvim-bench install wizard zd-ui colors
+.PHONY: help test check check-colors check-secrets check-memory check-memory-layout memory-sync memory-propose memory-consolidate nvim-bench install wizard zd-ui colors
 
 ##@ Help
 help: ## Show available targets
@@ -32,8 +32,14 @@ check-secrets: ## Verify OpenCode credential hygiene and private memory split
 check-memory: ## Audit staged changes in the private agent-memory repository
 	@./scripts/opencode/memory-audit.sh
 
-memory-sync: ## Sync the private agent-memory repository with origin/main
-	@./scripts/opencode/memory-sync.sh
+memory-sync: ## Refresh canonical agent-memory from origin/main (read-only)
+	@./scripts/opencode/memory-sync.sh --pull-only
+
+memory-propose: ## Propose durable agent knowledge to this host's inbox branch (ARGS=--message TEXT)
+	@./scripts/opencode/memory-propose.sh $(ARGS)
+
+memory-consolidate: ## Merge inbox proposals into canonical memory on HA OS (ARGS=--dry-run etc.)
+	@./scripts/opencode/memory-consolidate.sh $(ARGS)
 
 nvim-bench: ## Profile Neovim startup on a real Lua buffer
 	@mkdir -p "$(dir $(BENCH_FILE))"
