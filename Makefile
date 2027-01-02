@@ -13,8 +13,14 @@ help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Testing
-test: ## Run dotfiles regression tests
-	@printf '%s\0' $(TESTS) | xargs -0 -n1 -P4 sh -c 'printf "==> %s\n" "$$1"; "$$1"' _
+test: ## Run dotfiles regression tests serially with an isolated TMPDIR
+	@set -e; for test in $(TESTS); do \
+	  tmp="$$(mktemp -d "$${TMPDIR:-/tmp}/opencode-test.XXXXXX")"; \
+	  mkdir -p "$$tmp/opencode"; \
+	  printf '==> %s\n' "$$test"; \
+	  TMPDIR="$$tmp" "$$test" || { rm -rf "$$tmp"; exit 1; }; \
+	  rm -rf "$$tmp"; \
+	done
 
 ##@ Verification
 check: test check-colors check-secrets check-memory check-memory-layout ## Run all checks
