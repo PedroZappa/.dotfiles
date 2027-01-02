@@ -305,10 +305,14 @@
     "opencode-mobile-notifications@0.1.2"
   ],
   "instructions": [
-    "~/.local/share/opencode/files/memory/personality.md",
+    "~/.local/share/opencode/agent-memory/files/memory/personality.md",
     "~/.dotfiles/opencode/vault-protocol.md"
   ],
   "references": {
+    "files": {
+      "path": "~/.local/share/opencode/agent-memory/files",
+      "description": "Private agent memory files"
+    },
     "vault": {
       "path": "~/Obsidian/Zedros-Vault",
       "description": "Personal Obsidian knowledge base. Consult for prior notes, decisions, and project logs; write here only on explicit request or via /formula, /explain, and /vault-note using note-templates.md and vault-protocol.md."
