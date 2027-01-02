@@ -117,7 +117,8 @@ ANSI terminal colors. Templates in `colors/templates/` are rendered by
 - `scripts/colors.sh` — exported `ZD_*` tokens and truecolor legacy ANSI names
 - `.tmux.conf` — generated `zd_*` palette variable block (refreshed in place)
 - `nvim/lua/zedro/palette.lua`, `scripts/opencode/wizard-colors.mjs`
-- `kitty/dracula.conf`, `kitty/diff.conf`, `hypr/colors/dracula.conf`
+- `starship.toml`, `kitty/kitty.conf`, `kitty/dracula.conf`, `kitty/diff.conf`
+- `hypr/colors/dracula.conf`
 - `eww/eww.scss`, `waybar/style.css`, `gtk/gtk-{3,4}.0/gtk.css`
 - `fuzzel.ini`, `fuzzel/fuzzel.ini`, `fzf/fzf.conf`
 - `btop/themes/zedro-dracula.theme`, `zed/themes/dracula.json`
@@ -170,9 +171,9 @@ unknown paths, and off-palette values fail `make colors` closed.
   into the desktop's configs.
 
 `.zshenv` exports `FZF_DEFAULT_OPTS_FILE` so every fzf menu uses the generated
-palette. Hand-synced configs (`starship.toml`, `kitty/kitty.conf`,
-`scripts/tmux/choose-project.sh`) and named-color consumers (`nushell`,
-`weechat`, `mc`, `bat`, `spotify-player`) inherit from the ANSI 16 map.
+palette. `scripts/tmux/choose-project.sh` inherits that palette; named-color
+consumers (`nushell`, `weechat`, `mc`, `bat`, `spotify-player`) inherit from the
+ANSI 16 map.
 `scripts/colors/colors.test.sh` (part of `make check`) checks generated drift,
 rejects off-palette hex literals in active configs, verifies that both override
 layers fail closed, and loads the palette in Neovim, kitty, ghostty, tmux,

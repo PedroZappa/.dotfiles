@@ -33,6 +33,8 @@ TARGETS = {
     "scripts/colors.sh": "colors.sh.tpl",
     "scripts/opencode/wizard-colors.mjs": "wizard-colors.mjs.tpl",
     "nvim/lua/zedro/palette.lua": "palette.lua.tpl",
+    "starship.toml": "starship.toml.tpl",
+    "kitty/kitty.conf": "kitty.conf.tpl",
     "kitty/dracula.conf": "kitty-dracula.conf.tpl",
     "kitty/diff.conf": "kitty-diff.conf.tpl",
     "hypr/colors/dracula.conf": "hypr-dracula.conf.tpl",
