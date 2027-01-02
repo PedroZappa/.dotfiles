@@ -94,12 +94,18 @@ make check-colors         # fail on generated color config drift
 make check-secrets        # OpenCode credential hygiene and public/private split
 make check-memory         # audit staged changes in private agent-memory
 make check-memory-layout  # verify private memory is not a gitlink in .dotfiles
+make pull-diag            # diagnose pull/merge state on this machine
 ```
 
 `make check` runs `test`, `check-colors`, `check-secrets`, `check-memory`,
 `check-memory-layout`, and `git diff --check`. `scripts/compile.test.sh` and
 `scripts/opencode/vault-wizard.test.mjs` sit outside the `scripts/*/*.test.sh`
 glob and are run directly.
+
+`make pull-diag` prints branch status, upstream divergence, `pull.ff` /
+`merge.ff` / `submodule.recurse` configuration, and submodule state to
+diagnose `git pull` failures on another machine. It refreshes tracking refs
+with `git fetch --prune` but never changes the working tree or index.
 
 ## Global color system (Zedro Dracula)
 

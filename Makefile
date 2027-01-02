@@ -6,7 +6,7 @@ NVIM ?= nvim
 BENCH_FILE ?= $(HOME)/.cache/nvim-bench.log
 COLORS_GEN := scripts/colors/generate.py
 
-.PHONY: help test check check-colors check-secrets check-memory check-memory-layout memory-sync memory-propose memory-consolidate memory-ha-bootstrap nvim-bench install wizard zd-ui colors
+.PHONY: help test check check-colors check-secrets check-memory check-memory-layout pull-diag memory-sync memory-propose memory-consolidate memory-ha-bootstrap nvim-bench install wizard zd-ui colors
 
 ##@ Help
 help: ## Show available targets
@@ -22,6 +22,9 @@ check: test check-colors check-secrets check-memory check-memory-layout ## Run a
 
 check-memory-layout: ## Verify private memory is not a gitlink in public dotfiles
 	@./scripts/opencode/memory-layout.sh
+
+pull-diag: ## Print read-only pull/merge diagnostics for this dotfiles checkout
+	@./scripts/pull-diag.sh
 
 check-colors: ## Verify generated color configs match colors/zedro-dracula.toml
 	@python3 $(COLORS_GEN) --check
