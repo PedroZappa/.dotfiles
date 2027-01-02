@@ -1,0 +1,31 @@
+# Per-key overrides for the generated Omarchy OS-level theme.
+#
+# The base theme is rendered from colors/templates/omarchy-colors.toml.tpl
+# using colors/zedro-dracula.toml. Every key below is applied on top of that
+# base before `omarchy theme set zedro-dracula` bakes the palette into the
+# desktop's configs.
+#
+# Keys are any resolved Omarchy color key (see `omarchy-theme-color --all`),
+# including semantic names, short names, and color0..color15. Values must be
+# either a palette token reference ("group.key"), a hex literally present in
+# colors/zedro-dracula.toml, or an Omarchy gradient/rgba string for
+# hyprland_active_border / hyprland_inactive_border.
+# Unknown keys or off-palette values fail `make colors`.
+#
+# Omarchy resolves aliases only for unset keys, so override both the semantic
+# key and its ANSI counterpart when you want them to move together
+# (e.g. "accent" and "color4"). Three keys are always recomputed by Omarchy and
+# cannot be overridden directly: "color0" (use "background"), "color7" (use
+# "foreground"), and "cursor" (use "bright_foreground").
+#
+# Uncomment or add entries, then run `make colors` and re-apply the theme with
+# `omarchy theme set zedro-dracula`.
+#
+# Examples:
+# "accent" = "accent.purple"
+# "color4" = "accent.purple"
+# "background" = "base.bg"
+# "dark_background" = "base.menu"
+# "selection_background" = "accent.selection"
+# "cursor" = "accent.cursor"
+# "hyprland_active_border" = "purple green 45deg"

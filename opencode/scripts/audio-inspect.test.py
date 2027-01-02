@@ -110,5 +110,41 @@ class AudioInspectTests(unittest.TestCase):
         self.assertIn("not found", result.stderr)
 
 
+    def test_quiet_tone_keeps_spectral_accuracy(self) -> None:
+        wav = self.dir / "quiet.wav"
+        subprocess.run(
+            [
+                "ffmpeg", "-v", "error", "-y", "-f", "lavfi",
+                "-i", "sine=frequency=440:duration=3,volume=0.00009",
+                "-ac", "1", "-ar", "22050", "-c:a", "pcm_f32le", str(wav),
+            ],
+            check=True,
+        )
+        a = json.loads(run_inspect(str(wav)).stdout)["analysis"]
+        self.assertAlmostEqual(a["centroid_hz"], 440.0, delta=5.0)
+        self.assertLess(a["rms_dbfs"], -80.0)
+        self.assertEqual(a["flatness"], 0.0)
+
+    def test_out_of_phase_stereo_is_not_silent(self) -> None:
+        import math
+        import struct
+        import wave
+
+        wav = self.dir / "phase.wav"
+        with wave.open(str(wav), "wb") as out:
+            out.setnchannels(2)
+            out.setsampwidth(2)
+            out.setframerate(22050)
+            frames = bytearray()
+            for i in range(22050 * 2):
+                v = int(0.5 * math.sin(2 * math.pi * 440 * i / 22050) * 32767)
+                frames += struct.pack("<hh", v, -v)
+            out.writeframes(frames)
+        a = json.loads(run_inspect(str(wav)).stdout)["analysis"]
+        self.assertAlmostEqual(a["stereo_correlation"], -1.0, delta=0.01)
+        self.assertGreater(a["rms_dbfs"], -20.0)
+        self.assertAlmostEqual(a["centroid_hz"], 440.0, delta=5.0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -85,7 +85,7 @@ modified = '📝'
 staged = '[++\($count\)](bold #F1FA8C)'
 renamed = '👅'
 deleted = ''
- 
+
 [shell]
 format = '[$indicator]($style)'
 fish_indicator = '󰈺'

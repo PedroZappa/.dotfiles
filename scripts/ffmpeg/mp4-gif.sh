@@ -1,28 +1,24 @@
 #!/usr/bin/env bash
-# set -euo pipefail
+set -euo pipefail
 
-# Files
-INPUT=$1
+[[ $# -ge 1 && -f "$1" ]] || { printf 'Usage: %s INPUT [SCALE]\n' "$0" >&2; exit 1; }
+INPUT="$1"
 NAME="${INPUT%.*}"
 OPTMZD="$NAME-optimized.gif"
 OUTPUT="$NAME.gif"
-# Params
 FPS=10
-SCALE=$2:-1
+SCALE="${2:--1}"
+
+command -v gifsicle >/dev/null 2>&1 || { printf 'gifsicle is required\n' >&2; exit 1; }
+
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/opencode-gif.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+PALETTE="$TMP/palette.png"
 
 echo "Converting $INPUT to $OUTPUT"
-
-# Generate color palette
-if [ ! -f palette.png ]; then
-	ffmpeg -i $INPUT -filter_complex "[0:v] palettegen" palette.png
-fi
-# Convert to GIF with:  
-#	* a custom palette
-#	* custom scale
-#	* custom FPS
-ffmpeg -i $INPUT -i palette.png \
-	-filter_complex "[0:v] fps=$FPS,scale=$SCALE [new];[new][1:v] paletteuse" \
-	$OPTMZD
-
-# Compression & more compression
-gifsicle -O3 --lossy=100 $OPTMZD -o $OUTPUT
+ffmpeg -y -v error -i "$INPUT" -filter_complex "[0:v] palettegen" "$PALETTE"
+ffmpeg -y -v error -i "$INPUT" -i "$PALETTE" \
+  -filter_complex "[0:v] fps=$FPS,scale=$SCALE [new];[new][1:v] paletteuse" \
+  "$OPTMZD"
+gifsicle -O3 --lossy=100 "$OPTMZD" -o "$OUTPUT"
+rm -f "$OPTMZD"

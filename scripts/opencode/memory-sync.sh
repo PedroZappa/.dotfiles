@@ -1,13 +1,24 @@
 #!/usr/bin/env bash
-# Sync the standalone private agent-memory repository with origin/main.
+# Refresh the standalone private agent-memory repository from origin/main.
+# Workstations are read-only by default; --allow-write is an explicit escape
+# hatch that still runs the fail-closed secret audit before pushing.
 # Runs on Linux and macOS; intended for a timer or manual invocation.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MEM="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/agent-memory"
+source "$SCRIPT_DIR/memory-lock.sh"
+MEM="${MEM_SYNC_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/opencode/agent-memory}"
+PULL_ONLY=1
+
+case "${1:-}" in
+  --pull-only)   PULL_ONLY=1; shift ;;
+  --allow-write) PULL_ONLY=0; shift ;;
+  "") ;;
+  *) printf 'memory-sync: unknown option: %s\n' "$1" >&2; exit 1 ;;
+esac
 
 export GIT_TERMINAL_PROMPT=0
-export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=10}"
 
 if [[ ! -e "$MEM/.git" ]]; then
   printf 'memory-sync: missing %s (run scripts/setup.sh or clone PedroZappa/agent-memory.git)\n' "$MEM" >&2
@@ -17,28 +28,11 @@ fi
 GIT_DIR="$(git -C "$MEM" rev-parse --absolute-git-dir)"
 LOCK="$GIT_DIR/memory-sync.lock"
 
-acquire_lock() {
-  if mkdir "$LOCK" 2>/dev/null; then
-    printf '%s\n' "$$" > "$LOCK/pid"
-    return 0
-  fi
-  if [[ -f "$LOCK/pid" ]] && kill -0 "$(cat "$LOCK/pid")" 2>/dev/null; then
-    printf 'memory-sync: another sync is already running\n' >&2
-    return 1
-  fi
-  rm -rf "$LOCK"
-  if mkdir "$LOCK" 2>/dev/null; then
-    printf '%s\n' "$$" > "$LOCK/pid"
-    return 0
-  fi
-  printf 'memory-sync: could not acquire lock\n' >&2
-  return 1
-}
-
-if ! acquire_lock; then
+if ! memory_lock_acquire "$LOCK"; then
+  printf 'memory-sync: another sync is already running\n' >&2
   exit 0
 fi
-trap 'rm -rf "$LOCK"' EXIT
+trap 'memory_lock_release "$LOCK"' EXIT
 
 for state in rebase-merge rebase-apply; do
   if [[ -e "$GIT_DIR/$state" ]]; then
@@ -54,6 +48,17 @@ if ! git -C "$MEM" symbolic-ref -q HEAD >/dev/null; then
     exit 1
   fi
   git -C "$MEM" checkout -q main
+fi
+
+if (( PULL_ONLY )); then
+  if [[ -n "$(git -C "$MEM" status --porcelain)" ]]; then
+    printf 'memory-sync: pull-only mode refuses local changes; use make memory-propose to submit new knowledge\n' >&2
+    exit 1
+  fi
+  git -C "$MEM" checkout -q main
+  git -C "$MEM" pull -q --ff-only origin main
+  printf 'memory-sync: pulled canonical main (read-only)\n'
+  exit 0
 fi
 
 # Stage known content paths before the pull so untracked notes participate
@@ -73,7 +78,7 @@ if git -C "$MEM" diff --cached --quiet; then
 fi
 
 git -C "$MEM" diff --cached --check
-"$SCRIPT_DIR/memory-audit.sh"
+MEM_AUDIT_REQUIRED=1 MEM_AUDIT_DIR="$MEM" "$SCRIPT_DIR/memory-audit.sh"
 
 stamp="$(date -u +%Y-%m-%dT%H%MZ)"
 git -C "$MEM" commit -q -m "memory: sync ${stamp}"

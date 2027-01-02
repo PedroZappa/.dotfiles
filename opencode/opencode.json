@@ -318,7 +318,7 @@
     "~/.local/share/opencode/agent-memory/skills"
   ],
   "experimental": {
-    "home_memory": true
+    "home_memory": false
   },
   "update": "notify"
 }

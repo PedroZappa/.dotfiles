@@ -23,7 +23,7 @@ check() {
 }
 
 check 'global merges do not fast-forward' '[[ "$(git config --get merge.ff)" == false ]]'
-check 'global pulls do not rebase' '[[ "$(git config --get pull.rebase)" == false ]]'
+check 'global pulls are fast-forward only' '[[ "$(git config --get pull.ff)" == only ]]'
 
 alias_def="$(grep -E '^alias glgg=' "$DOTFILES/.zshrc" || true)"
 for flag in --graph --all --decorate --parents; do
@@ -61,6 +61,21 @@ check 'glgg shows the merge commit message' \
 printf '%s\n' "$glgg_out" > "$tmp/glgg.out"
 check 'glgg prints parent hashes' \
   'grep -qE "^\\* +[0-9a-f]{7} [0-9a-f]{7} [0-9a-f]{7} " "$tmp/glgg.out"'
+
+# Pulling upstream commits must fast-forward without creating a merge commit,
+# even while merge.ff=false keeps explicit branch merges two-parent.
+git clone -q "$tmp/repo" "$tmp/clone"
+git -C "$tmp/repo" commit -q --allow-empty -m 'upstream commit'
+(cd "$tmp/clone" && GIT_EDITOR=false git pull -q)
+check 'pull fast-forwards to upstream' \
+  '[[ "$(git -C "$tmp/clone" rev-parse HEAD)" == "$(git -C "$tmp/repo" rev-parse HEAD)" ]]'
+check 'pull does not create a two-parent commit' \
+  '[[ $(git -C "$tmp/clone" rev-list --parents -n1 HEAD | wc -w | tr -d " ") -eq 2 ]]'
+
+git -C "$tmp/clone" commit -q --allow-empty -m 'local commit'
+git -C "$tmp/repo" commit -q --allow-empty -m 'another upstream commit'
+check 'diverged pull refuses instead of creating a merge commit' \
+  '! (cd "$tmp/clone" && GIT_EDITOR=false git pull -q 2>/dev/null)'
 
 if (( failures > 0 )); then
   printf '%d check(s) failed\n' "$failures" >&2

@@ -54,8 +54,10 @@ What it does:
 - **Linux desktop:** links `eww`, `hypr`, `waybar`, and
   `omarchy/zedro-dracula` → `~/.config/omarchy/themes/zedro-dracula`.
 - **OpenCode:** links `AGENTS.md`, `opencode.json`, `agents/`, `commands/`,
-  `skills/` into `~/.config/opencode/`, and
+  `skills/`, and generated `themes/` into `~/.config/opencode/`, and
   `scripts/opencode/project-usage.mjs` → `~/.local/bin/project-usage`.
+  `cli.json` stays machine-local; select the generated theme with
+  `"theme": { "name": "zedro-dracula", "mode": "dark" }` there.
 - **Private agent memory:** clones `git@github.com:PedroZappa/agent-memory.git`
   into `~/.local/share/opencode/agent-memory` when SSH access works, and links
   its `files/` directory to `~/.local/share/opencode/files`. Without access,
@@ -92,12 +94,18 @@ make check-colors         # fail on generated color config drift
 make check-secrets        # OpenCode credential hygiene and public/private split
 make check-memory         # audit staged changes in private agent-memory
 make check-memory-layout  # verify private memory is not a gitlink in .dotfiles
+make pull-diag            # diagnose pull/merge state on this machine
 ```
 
 `make check` runs `test`, `check-colors`, `check-secrets`, `check-memory`,
 `check-memory-layout`, and `git diff --check`. `scripts/compile.test.sh` and
 `scripts/opencode/vault-wizard.test.mjs` sit outside the `scripts/*/*.test.sh`
 glob and are run directly.
+
+`make pull-diag` prints branch status, upstream divergence, `pull.ff` /
+`merge.ff` / `submodule.recurse` configuration, and submodule state to
+diagnose `git pull` failures on another machine. It refreshes tracking refs
+with `git fetch --prune` but never changes the working tree or index.
 
 ## Global color system (Zedro Dracula)
 
@@ -109,11 +117,18 @@ ANSI terminal colors. Templates in `colors/templates/` are rendered by
 - `scripts/colors.sh` — exported `ZD_*` tokens and truecolor legacy ANSI names
 - `.tmux.conf` — generated `zd_*` palette variable block (refreshed in place)
 - `nvim/lua/zedro/palette.lua`, `scripts/opencode/wizard-colors.mjs`
-- `kitty/dracula.conf`, `kitty/diff.conf`, `hypr/colors/dracula.conf`
+- `starship.toml`, `kitty/kitty.conf`, `kitty/dracula.conf`, `kitty/diff.conf`
+- `hypr/colors/dracula.conf`
 - `eww/eww.scss`, `waybar/style.css`, `gtk/gtk-{3,4}.0/gtk.css`
 - `fuzzel.ini`, `fuzzel/fuzzel.ini`, `fzf/fzf.conf`
 - `btop/themes/zedro-dracula.theme`, `zed/themes/dracula.json`
-- `omarchy/zedro-dracula/colors.toml`
+- `omarchy/zedro-dracula/colors.toml` — built by `scripts/colors/omarchy_theme.py`
+  from the base template plus per-key overrides in
+  `colors/omarchy-theme-overrides.toml`
+- `opencode/themes/zedro-dracula.json` — built by `scripts/colors/opencode_theme.py`
+  from the system-derived terminal palette plus per-token overrides in
+  `colors/opencode-theme-overrides.toml` (select with `theme.name = "zedro-dracula"`
+  in `~/.config/opencode/cli.json`)
 
 `ghostty/config` is hand-maintained but validated against the same ANSI 16 map.
 
@@ -123,14 +138,47 @@ make check-colors                        # fail on drift or off-palette literals
 python3 scripts/colors/generate.py --list  # list generated targets
 ```
 
+Both themes start from the global palette and accept a separate override layer
+that is applied before the theme consumer reads it. Override values are palette
+token references (`"accent.purple"`), hex literals from `zedro-dracula.toml`, or
+(for Omarchy's two border keys) Omarchy gradient/rgba strings. Unknown keys,
+unknown paths, and off-palette values fail `make colors` closed.
+
+**OpenCode TUI theme** (`colors/opencode-theme-overrides.toml`):
+
+- `scripts/colors/opencode_theme.py` reproduces OpenCode's `system` derivation
+  from the terminal palette, then applies your overrides to
+  `opencode/themes/zedro-dracula.json`.
+- Add dotted paths to V2 theme tokens (relative to `base`, or prefixed with
+  `base.` / `dark.`), for example `"syntax.keyword" = "accent.purple"` or
+  `"background.raised.base" = "base.bg"`.
+- Run `make colors`; OpenCode watches the theme file and reloads live (use
+  `/themes` if needed). `theme.name = "zedro-dracula"` must be set in
+  `~/.config/opencode/cli.json`.
+
+**Omarchy OS-level theme** (`colors/omarchy-theme-overrides.toml`):
+
+- `scripts/colors/omarchy_theme.py` renders the base `colors.toml` and applies
+  your overrides to `omarchy/zedro-dracula/colors.toml`.
+- Keys are any resolved `omarchy-theme-color --all` name, for example
+  `"accent" = "accent.purple"`, `"color4" = "accent.purple"`, or
+  `"hyprland_active_border" = "purple green 45deg"`.
+- Omarchy only fills unset aliases, so override both a semantic key and its ANSI
+  counterpart when you want them to move together (`accent` and `color4`).
+  `color0`, `color7`, and `cursor` are always recomputed from `background`,
+  `foreground`, and `bright_foreground` — override those controlling keys.
+- Run `make colors`, then `omarchy theme set zedro-dracula` to bake the palette
+  into the desktop's configs.
+
 `.zshenv` exports `FZF_DEFAULT_OPTS_FILE` so every fzf menu uses the generated
-palette. Hand-synced configs (`starship.toml`, `kitty/kitty.conf`,
-`scripts/tmux/choose-project.sh`) and named-color consumers (`nushell`,
-`weechat`, `mc`, `bat`, `spotify-player`) inherit from the ANSI 16 map.
+palette. `scripts/tmux/choose-project.sh` inherits that palette; named-color
+consumers (`nushell`, `weechat`, `mc`, `bat`, `spotify-player`) inherit from the
+ANSI 16 map.
 `scripts/colors/colors.test.sh` (part of `make check`) checks generated drift,
-rejects off-palette hex literals in active configs, and loads the palette in
-Neovim, kitty, ghostty, hypr, tmux, starship, and fzf. Apply the desktop theme
-with `omarchy theme set zedro-dracula`.
+rejects off-palette hex literals in active configs, verifies that both override
+layers fail closed, and loads the palette in Neovim, kitty, ghostty, tmux,
+starship, fzf, and `omarchy-theme-color` when those tools are available (skipping
+host-specific checks otherwise, so `make check` runs on macOS).
 
 ## Shell (zsh)
 
@@ -317,8 +365,19 @@ dconf dump /org/gnome/shell/extensions/ > ~/.dotfiles/gnome-shell-extension.ini
   `scripts/zd-ui/{pairs,glyphs,choices}.json` (Nerd Font 3.5.1 names).
   Every glyph option also offers a `none` choice that removes the glyph while
   keeping its spacing (e.g. the tmux window separator).
-  Supports `--list`, `--current`, `--check`, `--preview-*`, `--diff OPTION
-  CHOICE`, `--set OPTION CHOICE`, and `--no-apply`.
+  The interactive picker supports multiple programs and options per run; press
+  `Ctrl-B` to step back one menu (value → options → programs) without losing
+  selections already made, `Ctrl-G` to jump straight to the program menu,
+  `Ctrl-R` in the option menu to re-pick staged values, and `Esc` to cancel the
+  whole run atomically. Unchanged menus and already-staged values are skipped;
+  a final `review>` menu previews the combined diff with `apply / more / cancel`
+  so more settings can be added without navigating back, and previews reflect
+  in-run staged choices. Run `--controls` for the full key and CLI reference. See
+  [docs/ZD_UI_ROADMAP.md](docs/ZD_UI_ROADMAP.md) for planned improvements.
+  Supports `--controls`, `--list`, `--current`, `--check`, `--preview-*`,
+  repeatable `--diff OPTION=CHOICE` / `--set OPTION=CHOICE` (legacy
+  `OPTION CHOICE` also works), `--plan FILE|-` (JSON object or list),
+  `--option OPTION`, `--no-apply`, and `--no-reload`.
 - `make wizard` runs the opt-in vault workflow wizard (see above).
 
 | Area | Scripts |
