@@ -51,6 +51,9 @@ What it does:
   `.gitconfig`, `.mcphost.json`, `.tmux.conf`, `.vimrc`, `.zshenv`, `.zshrc`.
 - **XDG configs:** links `atuin`, `bat`, `btop`, `fzf`, `ghostty`, `kitty`,
   `nushell`, `nvim`, `spotify-player`, and `starship.toml` into `~/.config/`.
+- **Rex:** links `rex/init.lua` and the generated `rex/zedro-dracula.conf` into
+  `~/.config/rex/`; on macOS, links Rex.app's bundled `rex` CLI into
+  `~/.local/bin/rex` ahead of Homebrew's unrelated Perl `(R)?ex` package.
 - **Linux desktop:** links `eww`, `hypr`, `waybar`, and
   `omarchy/zedro-dracula` → `~/.config/omarchy/themes/zedro-dracula`.
 - **OpenCode:** links `AGENTS.md`, `opencode.json`, `agents/`, `commands/`,
@@ -122,6 +125,7 @@ ANSI terminal colors. Templates in `colors/templates/` are rendered by
 - `eww/eww.scss`, `waybar/style.css`, `gtk/gtk-{3,4}.0/gtk.css`
 - `fuzzel.ini`, `fuzzel/fuzzel.ini`, `fzf/fzf.conf`
 - `btop/themes/zedro-dracula.theme`, `zed/themes/dracula.json`
+- `rex/zedro-dracula.conf` — Ghostty-format palette imported by Rex
 - `omarchy/zedro-dracula/colors.toml` — built by `scripts/colors/omarchy_theme.py`
   from the base template plus per-key overrides in
   `colors/omarchy-theme-overrides.toml`
@@ -265,6 +269,12 @@ Notable commands and aliases:
 
 - **Ghostty (`ghostty/config`):** preferred terminal (`TERMINAL=ghostty`),
   hand-maintained ANSI 16 palette checked by the color test suite.
+- **Rex (`rex/init.lua`, `rex/zedro-dracula.conf`):** macOS terminal and
+  multiplexer. `init.lua` defines the `zedro_dracula_theme` action, which
+  re-imports the generated Ghostty-format palette and selects it in Rex
+  (`rex -C <client> do zedro_dracula_theme`, or run "Apply Zedro Dracula Theme"
+  from Rex's command palette; CLI-triggered client actions require Remote
+  Control to be enabled in Rex's settings).
 - **Kitty (`kitty/kitty.conf`):** hand-maintained config that includes the
   generated `dracula.conf`; `diff.conf` is also generated.
 - **Hyprland (`hypr/`):** `hyprland.conf`, `config/keybinds.conf`,

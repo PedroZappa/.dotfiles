@@ -56,7 +56,7 @@ files = [
     'waybar/style.css', 'eww/eww.scss', 'zed/themes/dracula.json',
     'btop/themes/zedro-dracula.theme', 'fuzzel.ini', 'fuzzel/fuzzel.ini',
     'fzf/fzf.conf', 'scripts/tmux/choose-project.sh', 'scripts/colors.sh',
-    'omarchy/zedro-dracula/colors.toml',
+    'omarchy/zedro-dracula/colors.toml', 'rex/zedro-dracula.conf',
 ]
 hex_re = re.compile(r'#([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?(?!\w)')
 bare_re = re.compile(r'(?<![A-Za-z0-9_#])[0-9A-Fa-f]{8}(?![A-Za-z0-9_])')
@@ -389,5 +389,36 @@ if shutil.which('omarchy-theme-color'):
 print('Omarchy override resolution and fail-closed validation passed')
 PY
 pass 'Omarchy generated theme validates overrides and resolves through omarchy-theme-color'
+
+# 16. Rex generated Ghostty-format theme and config wiring.
+python3 - <<'PY' || fail 'rex/zedro-dracula.conf does not match the canonical palette'
+import tomllib
+from pathlib import Path
+p = tomllib.loads(Path('colors/zedro-dracula.toml').read_text())
+text = Path('rex/zedro-dracula.conf').read_text()
+assert f'background = {p["accent"]["surface"]}' in text
+assert f'foreground = {p["base"]["fg"]}' in text
+assert f'cursor-color = {p["accent"]["cursor"]}' in text
+assert f'selection-background = {p["base"]["selection"]}' in text
+for i, name in enumerate(["black", "red", "green", "yellow", "blue",
+                          "magenta", "cyan", "white", "bright_black",
+                          "bright_red", "bright_green", "bright_yellow",
+                          "bright_blue", "bright_magenta", "bright_cyan",
+                          "bright_white"]):
+    assert f'palette = {i}={p["ansi"][name]}' in text, f'missing palette {i}'
+print('Rex theme matches the canonical ANSI 16 palette and surfaces')
+PY
+pass 'Rex theme matches the canonical Zedro Dracula palette'
+if have luac; then
+  luac -p rex/init.lua || fail 'rex/init.lua has a Lua syntax error'
+  pass 'rex/init.lua parses as Lua'
+else
+  skip 'luac unavailable; skipped Rex init.lua syntax check'
+fi
+grep -q 'link "\$DOTFILES/rex/init.lua" "\$REX/init.lua"' scripts/setup.sh \
+  || fail 'scripts/setup.sh does not link rex/init.lua'
+grep -q 'link "\$DOTFILES/rex/zedro-dracula.conf" "\$REX/zedro-dracula.conf"' scripts/setup.sh \
+  || fail 'scripts/setup.sh does not link the generated Rex theme'
+pass 'Rex config and generated theme are wired into scripts/setup.sh'
 
 printf '%s\n' 'all color checks passed'

@@ -44,6 +44,17 @@ for name in atuin bat btop fzf ghostty kitty nushell nvim spotify-player starshi
   link "$DOTFILES/$name" "${XDG_CONFIG_HOME:-$HOME/.config}/$name"
 done
 
+# Rex terminal config and generated palette
+REX="${XDG_CONFIG_HOME:-$HOME/.config}/rex"
+link "$DOTFILES/rex/init.lua" "$REX/init.lua"
+link "$DOTFILES/rex/zedro-dracula.conf" "$REX/zedro-dracula.conf"
+
+# On macOS, link Rex.app's bundled CLI ahead of Homebrew's unrelated Perl (R)?ex.
+if [[ $(uname -s) == Darwin ]]; then
+  REX_CLI="/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+  [[ -x "$REX_CLI" ]] && link "$REX_CLI" "$HOME/.local/bin/rex"
+fi
+
 # Linux desktop configs
 if [[ $(uname -s) == Linux ]]; then
   for name in eww hypr waybar; do
