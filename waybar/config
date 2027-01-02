@@ -180,6 +180,6 @@
     "return-type": "json",
     "interval": 1,
     "exec": "echo '{\"class\": \"audio recording\"}'",
-    "exec-if": "pgrep ffmpeg",
+    "exec-if": "pgrep -f 'ffmpeg -y -f pulse -i default'",
   },
 }

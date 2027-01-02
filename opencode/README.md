@@ -149,8 +149,9 @@ from it is tracked in public `.dotfiles` — no gitlink, no submodule pointer.
   semantic merging, audits staged content, and pushes `origin/main`. Bootstrap
   the HA OS node with `make memory-ha-bootstrap ARGS='--ha-host <host>
   --ssh-user <user>'` (`scripts/opencode/memory-ha-bootstrap.sh`), which installs
-  the scripts, generates the GitHub deploy key on HA OS, writes the crontab and
-  HA automation snippet, and runs a dry-run.
+  the scripts under `/share/agent-memory-tools`, generates the GitHub deploy
+  key on HA OS, pins GitHub's Ed25519 host key, writes the crontab and HA
+  automation snippet, and runs a dry-run.
 - `scripts/opencode/memory-audit.sh` (`make check-memory`) runs before every
   memory commit, using shared rules from `scripts/opencode/secret-rules.sh` and
   a pre-commit hook inside the private repo as defense in depth. It rejects
