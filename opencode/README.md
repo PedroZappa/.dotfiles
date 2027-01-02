@@ -146,8 +146,11 @@ from it is tracked in public `.dotfiles` — no gitlink, no submodule pointer.
   `/share/agent-memory-consolidator`) fetches all `inbox/*` branches, appends
   unseen proposal blocks to `files/memory/inbox/LOG.md`, records processed IDs
   in `files/memory/inbox/.processed`, optionally runs `--consolidator CMD` for
-  semantic merging, audits staged content, and pushes `origin/main`. Schedule
-  it from the HA OS SSH & Web Terminal add-on or a custom add-on.
+  semantic merging, audits staged content, and pushes `origin/main`. Bootstrap
+  the HA OS node with `make memory-ha-bootstrap ARGS='--ha-host <host>
+  --ssh-user <user>'` (`scripts/opencode/memory-ha-bootstrap.sh`), which installs
+  the scripts, generates the GitHub deploy key on HA OS, writes the crontab and
+  HA automation snippet, and runs a dry-run.
 - `scripts/opencode/memory-audit.sh` (`make check-memory`) runs before every
   memory commit, using shared rules from `scripts/opencode/secret-rules.sh` and
   a pre-commit hook inside the private repo as defense in depth. It rejects

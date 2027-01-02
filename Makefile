@@ -6,7 +6,7 @@ NVIM ?= nvim
 BENCH_FILE ?= $(HOME)/.cache/nvim-bench.log
 COLORS_GEN := scripts/colors/generate.py
 
-.PHONY: help test check check-colors check-secrets check-memory check-memory-layout memory-sync memory-propose memory-consolidate nvim-bench install wizard zd-ui colors
+.PHONY: help test check check-colors check-secrets check-memory check-memory-layout memory-sync memory-propose memory-consolidate memory-ha-bootstrap nvim-bench install wizard zd-ui colors
 
 ##@ Help
 help: ## Show available targets
@@ -40,6 +40,9 @@ memory-propose: ## Propose durable agent knowledge to this host's inbox branch (
 
 memory-consolidate: ## Merge inbox proposals into canonical memory on HA OS (ARGS=--dry-run etc.)
 	@./scripts/opencode/memory-consolidate.sh $(ARGS)
+
+memory-ha-bootstrap: ## Bootstrap HA OS consolidation node over SSH (ARGS='--ha-host ... --ssh-user ...')
+	@./scripts/opencode/memory-ha-bootstrap.sh $(ARGS)
 
 nvim-bench: ## Profile Neovim startup on a real Lua buffer
 	@mkdir -p "$(dir $(BENCH_FILE))"
