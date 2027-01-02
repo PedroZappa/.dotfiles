@@ -185,7 +185,9 @@ with tempfile.TemporaryDirectory(prefix="zdui-test.") as td:
     check("all 7 glyph options apply a no-glyph choice, detect as (none), and preview cleanly", True)
 
     # No-glyph window separator keeps spacing and can be switched back to a glyph.
+    # Start from a known glyph so the assertion is independent of current .tmux.conf.
     reset()
+    run("--set", "tmux-window-sep-glyph", "separator-2503")
     d = run("--diff", "tmux-window-sep-glyph", "separator-none").stdout
     assert '+set -g window-status-separator "#[fg=${zd_green},bold]  "' in d
     check("--diff shows no-glyph window separator change", True)
